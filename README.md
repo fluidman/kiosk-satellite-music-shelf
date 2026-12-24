@@ -31,9 +31,9 @@ beside it. Tap a track and the album plays from there, on the speaker of that ro
 > through the plugin's test suite, and every release is tried on an Echo Show 5 (1st gen) and on a
 > Lenovo Smart Display 10 before it is published. See [Tested devices](#tested-devices).
 
-**Status:** the view for albums is finished for now: CDs on a shelf. Version 0.4.2 ran on an Echo
-Show 5 (1st gen) and on a Lenovo Smart Display 10. The other kinds of library follow, each with a
-look of its own and a major release of its own. See [Roadmap](#roadmap).
+**Status:** the view for albums is finished for now: CDs on a shelf. It runs on an Echo Show 5
+(1st gen) and on a Lenovo Smart Display 10. The other kinds of library follow, each with a look of
+its own and a major release of its own. See [Roadmap](#roadmap).
 
 ## Requirements
 
@@ -46,8 +46,11 @@ look of its own and a major release of its own. See [Roadmap](#roadmap).
 ## What it does
 
 - **The shelf** fills the screen between two strips. The strip above it holds the rows **Albums**,
-  **Playlists** and **Radio** at its left, refresh beside them and the player at its right. The bar
-  under it is the letter index. The shelf holds up to 200 items of each kind.
+  **Playlists** and **Radio**. In a view, where Kiosk Satellite's label and Close button stand at the
+  ends of that strip, the rows are in the middle of the screen, and refresh and the player stand at
+  the right of the bar under the shelf. On a dashboard card, which has neither, the rows are at the
+  left, refresh beside them and the player at the right, and the bar under the shelf is the letter
+  index alone. The shelf holds up to 200 items of each kind.
 
   <img src="docs/shelf.png" alt="The playlists of a library as spines on the shelf, on an Echo Show 5" width="788">
 - **A spine** is read from the top down: a small symbol that tells the item's genre at its head, its
@@ -132,13 +135,15 @@ card:
 - **As a view:** under **Settings > Navigation**, place **Music Shelf** in the Compass layout. The
   small **MUSIC SHELF** label at the top left belongs to Kiosk Satellite, as does the Close button at
   the top right; a plugin cannot hide either. In the center of the Compass the view has no Close
-  button. The view fills the rest of that top strip with its rows, refresh and the player, and
-  keeps clear of both.
+  button. The rows stand in the middle of that top strip, where neither reaches, and refresh and
+  the player stand at the right of the bar under the shelf.
 - **As a card, without label and Close button:** on a dashboard of Kiosk Satellite, choose **Add
   card** and then **Music Shelf**, on the kiosk or in Remote Admin. Under **Size** give the card all
   12 columns and as many **Rows** as fit: 7 on an Echo Show 5. A dashboard draws nothing over its
   cards, so the stage should reach the edges: give the dashboard no header and no footer, margins
-  of 0 and the background `#120D0A`, the color of the stage. The card takes the player and the other
+  of 0 and the background `#120D0A` in the dark look or `#EDE4D8` in the light one, the color of the
+  stage. The card has the whole top strip to itself: the rows at its left, refresh beside them and
+  the player at its right. The card takes the player and the other
   settings from the plugin's settings page, and the plugin loads the library while the card is on
   screen.
 
@@ -197,10 +202,8 @@ screenshot from **Show readings** (see [Set up](#set-up)) says what the stage wo
 
 Every release is tried on both of these before it is published.
 
-| Device | Kiosk Satellite | Status |
-| --- | --- | --- |
-| Echo Show 5 (1st gen), 788 × 394 dp | 2026.12.33 | 0.4.2, 0.4.4 and 0.4.5 ran on it. 0.4.6 is not tried on a device yet. |
-| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it, and 0.4.5 as a card, dark and light. 0.4.6 is not tried on a device yet. |
+- **Echo Show 5 (1st gen):** 960 × 480 px, 788 × 394 dp, a short screen.
+- **Lenovo Smart Display 10:** 1200 × 1920 px, 1024 × 640 dp in landscape.
 
 ## Commands
 
@@ -292,8 +295,10 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
   a link runs only a declared command. So the shelf's own buttons are one command, `press`.
 - A template reads whether the kiosk's theme is dark as `skin.dark`. So the look can follow the kiosk.
 - The top strip of a full-screen view is where Kiosk Satellite puts its label and its Close button.
-  How wide they are differs with the device; the view leaves 184 and 78 for them on a short screen.
-  Only the view has that strip. The card stands on a dashboard, which draws nothing over it.
+  How wide they are differs with the device, so in a view the rows stand in the middle of the screen,
+  where neither reaches, and refresh and the player stand in the bar under the shelf. Only the view
+  has that strip. The card stands on a dashboard, which draws nothing over it, so there the rows
+  stand at the left of the strip, refresh beside them and the player at its right.
 
 ## Publishing
 

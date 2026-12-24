@@ -175,7 +175,9 @@ void main() {
     final row = ((shelfStack['children'][1] as Map)['children'][1] as Map);
     final before = row['children'][0] as Map;
     final after = ((row['children'][3] as Map)['children'][0] as Map);
-    final index = (main['children'][5] as Map)['child'] as Map;
+    // The index is the first part of the bar under the shelf. In a view refresh and the player
+    // stand at its right, so it is drawn as wide as it is there on a short screen.
+    final index = (((main['children'][5] as Map)['child'] as Map)['children'][0]) as Map;
 
     final problems = <String>{};
     // Both looks: the dark one and the light one. Album 7 is what the player plays, so its spine
@@ -192,7 +194,7 @@ void main() {
       await draw(tester, [(before, 2 * step - 3), (after, 788 - 2 * step + 3 - 6)], 280, 'neighbours-$look', out);
 
       index['scope'] = closed;
-      await draw(tester, [(index, 768)], 44, 'index-$look', out);
+      await draw(tester, [(index, 636)], 44, 'index-$look', out);
 
       problems.addAll(closed.problems);
       problems.addAll(opened.problems);

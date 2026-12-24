@@ -6,12 +6,15 @@ All notable changes to Music Shelf are documented here. The format follows
 
 ## [0.4.6] - 2026-12-24
 
-Checked without a device so far.
+Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10.
 
 ### Changed
 
-- **The rows stand at the left of the strip above the shelf again,** refresh beside them and the
-  player at its right. The bar under the shelf is only the letter index again.
+- **Where the rows stand depends on the form.** In a view, Kiosk Satellite's label and its Close
+  button take the ends of the strip above the shelf, so the rows stand in the middle of the screen
+  and refresh and the player stand at the right of the bar under the shelf, as in 0.4.5. On a
+  dashboard card, which has neither, the rows stand at the left of the strip, refresh beside them
+  and the player at its right, and the bar under the shelf is only the letter index.
 
 ### Added
 

@@ -245,45 +245,59 @@ def player():
             'child': {'type': 'row', 'gap': e('compact ? 6 : 8'), 'align': 'center', 'children': [
                 {'type': 'box', 'width': 8, 'height': 8, 'radius': 999,
                  'fill': e('playing ? live : faint')},
-                {'type': 'text', 'text': e("hasPlayer ? upper(name(who)) : 'NO PLAYER'"),
+                {'type': 'text', 'text': e("hasPlayer ? upper(whoName) : 'NO PLAYER'"),
                  'size': e('compact ? 11 : 14'), 'spacing': 1, 'color': c('paper'), 'max_lines': 1},
             ]}}
 
 
 def top():
-    """The strip above the shelf: the rows at its left, refresh beside them, and the player at its
-    right. Kiosk Satellite's label stands at the left of that strip and its Close button at the
-    right, so this keeps clear of both. What is between sits as the label does: a little under the
-    middle of the strip."""
+    """The strip above the shelf. In a view, Kiosk Satellite's label stands at the left of that
+    strip and its Close button at the right, so the rows stand in the middle of the screen, where
+    neither reaches, and refresh and the player stand in the bar under the shelf. On a card nothing
+    is drawn over the strip: there the rows stand at its left, refresh beside them and the player at
+    its right, and the bar under the shelf is the letter index alone. What stands in the strip sits
+    as the label does: a little under the middle of the strip."""
     return {'type': 'box', 'height': e('max(inset, compact ? 52 : 60)'),
-            'padding': e('chrome ? (compact ? [14, 78, 6, 184] : [16, 84, 8, 196])'
+            'padding': e('chrome ? (compact ? [14, 0, 6, 0] : [16, 0, 8, 0])'
                          ' : (compact ? [10, 14, 2, 14] : [12, 16, 4, 16])'),
-            'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': e('compact ? 8 : 14'), 'children': [
-                tabs(), icon('mdi:refresh', e('compact ? 20 : 24'), c('muted'), link('refresh')),
-                {'type': 'spacer'}, player(),
+            'child': {'type': 'stack', 'children': [
+                {'type': 'stack', 'visible': e('chrome'), 'align': 'center', 'children': [tabs()]},
+                {'type': 'row', 'visible': e('!chrome'), 'fill': True, 'align': 'center',
+                 'gap': e('compact ? 8 : 14'), 'children': [
+                    tabs(), icon('mdi:refresh', e('compact ? 20 : 24'), c('muted'), link('refresh')),
+                    {'type': 'spacer'}, player(),
+                ]},
             ]}}
 
 
 def index():
-    """The bar under the shelf: the letter index, one drawing over the whole width with a letter's
-    share for each. Tapping a letter starts the row with the items under it. Tapping it again
-    starts the row at its beginning."""
-    share = '(box.w - 20) / 26'
-    return {'type': 'box', 'height': e('bar'), 'padding': [0, 10], 'child': {'type': 'vector', 'ops': [
-        {'type': 'repeat', 'items': list(ALPHABET), 'ops': [
-            {'type': 'rect', 'x': e(f'10 + floor(index * {share})'),
-             'y': e('(box.h - (compact ? 28 : 36)) / 2'),
-             'w': e(f'floor({share})'), 'h': e('compact ? 28 : 36'), 'r': 6, 'fill': ACCENT,
-             'visible': e('letter == item')},
-            {'type': 'text', 'x': e(f'10 + (index + 0.5) * {share}'), 'y': e('box.h / 2'),
-             'size': e('compact ? 13 : 15'), 'weight': e("letter == item ? 'bold' : 'medium'"),
-             'align': 'center', 'baseline': 'middle',
-             'fill': e('letter == item ? onAccent : muted'),
-             'opacity': e('contains(letters, item) ? 1 : 0.3'), 'text': e('item')},
-            {'type': 'hit', 'x': e(f'10 + index * {share}'), 'y': 0, 'w': e(share), 'h': e('box.h'),
-             'tap': link('open', e("tab + '/' + item"))},
-        ]},
-    ]}}
+    """The bar under the shelf: the letter index, one drawing with a letter's share of the width it
+    has. In a view refresh and the player stand at its right, so the index has what is left; on a
+    card it has the whole bar. Tapping a letter starts the row with the items under it. Tapping it
+    again starts the row at its beginning."""
+    share = 'box.w / 26'
+    return {'type': 'box', 'height': e('bar'), 'padding': [0, 10],
+            'child': {'type': 'row', 'align': 'center', 'gap': e('compact ? 2 : 8'), 'children': [
+                {'type': 'vector', 'flex': 1, 'ops': [
+                    {'type': 'repeat', 'items': list(ALPHABET), 'ops': [
+                        {'type': 'rect', 'x': e(f'floor(index * {share})'),
+                         'y': e('(box.h - (compact ? 28 : 36)) / 2'),
+                         'w': e(f'floor({share})'), 'h': e('compact ? 28 : 36'), 'r': 6, 'fill': ACCENT,
+                         'visible': e('letter == item')},
+                        {'type': 'text', 'x': e(f'(index + 0.5) * {share}'), 'y': e('box.h / 2'),
+                         'size': e('compact ? 13 : 15'), 'weight': e("letter == item ? 'bold' : 'medium'"),
+                         'align': 'center', 'baseline': 'middle',
+                         'fill': e('letter == item ? onAccent : muted'),
+                         'opacity': e('contains(letters, item) ? 1 : 0.3'), 'text': e('item')},
+                        {'type': 'hit', 'x': e(f'index * {share}'), 'y': 0, 'w': e(share), 'h': e('box.h'),
+                         'tap': link('open', e("tab + '/' + item"))},
+                    ]},
+                ]},
+                # A box around the symbol, so that there is more to tap than the symbol.
+                {'type': 'box', 'visible': e('chrome'), 'padding': e('compact ? 9 : 13'),
+                 'tap': link('refresh'), 'child': icon('mdi:refresh', e('compact ? 20 : 24'), c('muted'))},
+                {**player(), 'visible': e('chrome')},
+            ]}}
 
 
 RODS = (('a', 4, 640), ('b', 9.5, 880), ('c', 15, 760))
@@ -498,6 +512,8 @@ def build():
             # The player comes from the plugin's settings. A card does not read those, so the plugin
             # publishes it with the library.
             'who': e("config.player ?? data.library.player ?? ''"),
+            # In a view the player stands in the bar under the shelf, where its name is cut.
+            'whoName': e("chrome && len(name(who)) > 14 ? slice(name(who), 0, 13) + '\u2026' : name(who)"),
             'debug': e('config.debug == true || data.library.debug == true'),
             'bar': e('compact ? 44 : 60'),
             'spineW': e('compact ? 26 : 36'),
