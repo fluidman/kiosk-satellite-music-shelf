@@ -13,6 +13,15 @@ Checked without a device so far.
 - **The rows stand at the left of the strip above the shelf again,** refresh beside them and the
   player at its right. The bar under the shelf is only the letter index again.
 
+### Added
+
+- **A new icon:** two spines, a cover with its play sign and a disc, in violet and teal. It replaces
+  the drawing of the shelf in the plugin, and with it in the lists of Kiosk Satellite and of Community
+  Plugins. The play sign is a hole, so it is dark on a dark kiosk and white on a light one. With the
+  old drawing `tools/icon.py` is gone.
+- **The README opens with the logo,** one for a dark design and one for a light one, and shows
+  whichever the reader's design is.
+
 ## [0.4.5] - 2026-12-24
 
 Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10, the latter as a card, in the dark

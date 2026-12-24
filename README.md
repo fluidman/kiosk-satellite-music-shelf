@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="Music Shelf" width="112">
-
-# Music Shelf for Kiosk Satellite
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.webp">
+    <img src="docs/logo-light.webp" alt="Music Shelf for Kiosk Satellite" width="560">
+  </picture>
+</h1>
 
 **The library of your Music Assistant as spines on a shelf that fills the screen.**
 
@@ -242,7 +245,6 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 python tools/stage.py    # after a change to the stage
 python tools/test.py     # the manifest, the sources, 69 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
-python tools/icon.py     # assets/icon.png, only for another icon; needs Pillow
 ```
 
 In a checkout of the Kiosk Satellite app, with `tools/ms_check.dart` in its `tool/` folder and
