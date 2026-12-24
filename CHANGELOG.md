@@ -4,6 +4,16 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.5] - 2026-12-24
+
+Checked without a device so far.
+
+### Changed
+
+- **The play buttons stand in the middle of the band** under the cover, without the dark box that
+  was around them. Shuffle stands at the right of the volume now, as large as its mute and the same
+  way from the slider, which makes the slider shorter.
+
 ## [0.4.4] - 2026-12-24
 
 Checked without a device so far.
@@ -27,7 +37,7 @@ Checked without a device so far.
 - **On a tall shelf the volume is no longer cut off,** as on a Lenovo Smart Display 10. The band
   under the cover took three tenths of the item, which is not room for the large controls. The band
   now takes what they need, and the cover is what is left. The controls are large where the item is
-  tall enough for them, from 360 dp, and small on a shorter shelf, whatever the screen's class says.
+  tall enough for them, from 344 dp, and small on a shorter shelf, whatever the screen's class says.
   On an Echo Show 5 nothing changes: a band of 82 and a cover of 212.
 
 ## [0.4.3] - 2026-12-24

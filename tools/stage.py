@@ -367,31 +367,33 @@ def badge():
 
 
 def transport():
-    """Previous, play or pause, next and shuffle, on the band under the cover, in the item's colors.
-    Every touch tells the plugin. The controls are large where the item is tall enough for them."""
-    return {'type': 'box', 'visible': e('hasPlayer'), 'radius': 8, 'fill': 'rgba(0, 0, 0, .24)',
-            'padding': e('roomy ? [4, 10] : [1, 4]'),
-            'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': e('roomy ? 10 : 0'), 'children': [
-                button('mdi:skip-previous', e('roomy ? 34 : 20'), e("data.album.fg ?? '#F4EFE6'"), link('previous')),
-                button(e("playing ? 'mdi:pause' : 'mdi:play'"), e('roomy ? 52 : 28'), e("data.album.ac ?? '#F2603A'"),
-                       link('pause'), pad=2),
-                button('mdi:skip-next', e('roomy ? 34 : 20'), e("data.album.fg ?? '#F4EFE6'"), link('next')),
-                {'type': 'spacer'},
-                # Shuffle. With it on, the list shows the order the queue plays.
-                button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), e('roomy ? 26 : 16'),
-                       e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"), link('shuffle'), pad=7),
-            ]}}
+    """Previous, play or pause and next, in the middle of a row without a frame, on the band under the
+    cover and in the item's colors. Shuffle stands at the right of the volume under it. Every touch
+    tells the plugin. The controls are large where the item is tall enough for them."""
+    return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 10 : 4'), 'children': [
+        {'type': 'spacer'},
+        button('mdi:skip-previous', e('roomy ? 34 : 20'), e("data.album.fg ?? '#F4EFE6'"), link('previous'), pad=2),
+        button(e("playing ? 'mdi:pause' : 'mdi:play'"), e('roomy ? 52 : 28'), e("data.album.ac ?? '#F2603A'"),
+               link('pause'), pad=2),
+        button('mdi:skip-next', e('roomy ? 34 : 20'), e("data.album.fg ?? '#F4EFE6'"), link('next'), pad=2),
+        {'type': 'spacer'},
+    ]}
 
 
 def volume():
-    """The volume with its mute, under the playback controls. Every touch tells the plugin."""
+    """The volume between its mute at the left and shuffle at its right, both the same size and the
+    same way from the slider, under the playback controls. Every touch tells the plugin."""
+    size = e('roomy ? 24 : 16')
     return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 8 : 4'), 'children': [
         button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
                  " : vol > 0 ? 'mdi:volume-medium' : 'mdi:volume-low'"),
-               e('roomy ? 24 : 16'), e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=2),
+               size, e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=2),
         {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02,
          'height': e('roomy ? 28 : 20'), 'value': e('vol'), 'color': e("data.album.ac ?? '#F2603A'"),
          'track': 'rgba(0, 0, 0, .34)', 'on_change': link('volume', e('round(value * 100)'))},
+        # Shuffle. With it on, the list shows the order the queue plays.
+        button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), size,
+               e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"), link('shuffle'), pad=2),
     ]}
 
 
@@ -538,11 +540,11 @@ def build():
             # and what they take where it is not: on a tall shelf stand the large controls, which
             # take more than three tenths of it. The cover is what is left, a little wider than tall,
             # as the room beside the spines allows.
-            # The controls in the band are large where the item is tall enough for them: from 360,
+            # The controls in the band are large where the item is tall enough for them: from 344,
             # which is twice what they take. On a shorter shelf they are the small ones, whatever
             # the screen's class says.
-            'roomy': e('!compact && tall >= 360'),
-            'bandH': e('clamp(max(round(tall * 0.3), roomy ? 178 : 82), 0, round(tall * 0.5))'),
+            'roomy': e('!compact && tall >= 344'),
+            'bandH': e('clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
             'coverW': e('round((tall - bandH) * 1.116)'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),

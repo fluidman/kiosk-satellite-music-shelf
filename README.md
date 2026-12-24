@@ -8,6 +8,8 @@
 
 [![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=fluidman/kiosk-satellite-music-shelf)
 
+<img src="docs/playlist-out.png" alt="Music Shelf on an Echo Show 5: a playlist that is out, with its cover, its tracks and the playback controls" width="788">
+
 [What it does](#what-it-does) · [Roadmap](#roadmap) · [Installation](#installation) · [Set up](#set-up) · [Your privacy](#your-privacy) · [Tested devices](#tested-devices) · [Support](#support)
 
 </div>
@@ -40,6 +42,8 @@ look of its own and a major release of its own. See [Roadmap](#roadmap).
 - **The shelf** fills the screen between two strips. The strip above it holds the rows **Albums**,
   **Playlists** and **Radio**, in the middle. The bar under it is the letter index, with refresh and
   the player at its right. The shelf holds up to 200 items of each kind.
+
+  <img src="docs/shelf.png" alt="The playlists of a library as spines on the shelf, on an Echo Show 5" width="788">
 - **A spine** is read from the top down: a small symbol that tells the item's genre at its head, its
   title under it, and near the foot its artist over the colors of up to two services the item is on.
   Light blue is Music Assistant's library, green is Spotify, grey is local files. Albums stand by
@@ -52,13 +56,13 @@ look of its own and a major release of its own. See [Roadmap](#roadmap).
 - **Dark or light.** The shelf stands in a dark room or in daylight, as you choose, or as the kiosk
   shows. The spines and the item that is out keep their own colors in both.
 - **An item comes out where its spine stood,** as on a shelf of records. Up to two spines stay before
-  it. The item is as tall as the spines: its cover, and under it a band in the item's colors with
-  previous, play, next, shuffle and the volume. The band takes what the controls need and the cover
-  the rest, so the volume is never cut off, whatever the screen. Beside it are the artist, the year, a
-  progress bar to drag with the time on both sides, and the tracks with their lengths. The spines
-  after it take a little more of the width than the tracks, in a row that does not scroll; what does
-  not fit of it leaves the screen. A tap on the spine only opens the item. Playback starts from play,
-  from the cover or from a track.
+  it. The item is as tall as the spines: its cover, and under it a band in the item's colors. On the
+  band stand previous, play and next in the middle, and under them the volume between its mute and
+  shuffle. The band takes what the controls need and the cover the rest, so the volume is never cut
+  off, whatever the screen. Beside it are the artist, the year, a progress bar to drag with the time
+  on both sides, and the tracks with their lengths. The spines after it take a little more of the
+  width than the tracks, in a row that does not scroll; what does not fit of it leaves the screen.
+  A tap on the spine only opens the item. Playback starts from play, from the cover or from a track.
 - **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
 - **Playing:** the play button pauses what plays, goes on with the album where it was paused, and
   starts the album when the player plays something else or nothing. Previous and next skip within the
@@ -188,8 +192,8 @@ Every release is tried on both of these before it is published.
 
 | Device | Kiosk Satellite | Status |
 | --- | --- | --- |
-| Echo Show 5 (1st gen), 788 × 394 dp | 2026.12.33 | 0.4.2 ran on it. 0.4.3 and 0.4.4 are not tried on a device yet. |
-| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it. 0.4.3 and 0.4.4 are not tried on a device yet. |
+| Echo Show 5 (1st gen), 788 × 394 dp | 2026.12.33 | 0.4.2 and 0.4.4 ran on it. 0.4.5 is not tried on a device yet. |
+| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it. 0.4.3 to 0.4.5 are not tried on a device yet. |
 
 ## Commands
 
