@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "music-shelf",
+  "name": "Music Shelf",
+  "version": "0.4.4",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.12.29",
+  "entryClass": "io.github.fluidman.musicshelf.MusicShelfPlugin",
+  "icon": "icon.png",
+  "description": "The albums, playlists and radio stations of your Music Assistant library as spines on a shelf that fills the screen. Scroll the shelf sideways, or tap a letter to jump. Tap a spine and the item comes out: its cover, its tracks and the playback controls. The library loads live from Music Assistant through the connection the kiosk already has.",
+  "author": "Marcell Onay",
+  "license": "Apache-2.0",
+  "capabilities": [
+    "view",
+    "dashboard.card",
+    "ma",
+    "ha",
+    "host.read"
+  ],
+  "dashboard": {
+    "cards": [
+      {
+        "key": "shelf",
+        "name": "Music Shelf",
+        "description": "The Music Assistant library as spines on a shelf that fills the card.",
+        "icon": "mdi:bookshelf",
+        "group": "layout",
+        "template": "cards/music-shelf.json",
+        "size": {
+          "columns": 12,
+          "rows": 7
+        }
+      }
+    ]
+  },
+  "settings": [
+    {
+      "key": "player",
+      "type": "entity",
+      "title": "Player",
+      "default": "",
+      "domains": [
+        "media_player"
+      ],
+      "group": "Player",
+      "description": "The speaker the shelf plays on. Pick the Music Assistant player of this room."
+    },
+    {
+      "key": "order",
+      "type": "select",
+      "title": "Album order",
+      "options": [
+        "Artist",
+        "Name",
+        "Recently added"
+      ],
+      "default": "Artist",
+      "group": "Shelf",
+      "description": "How the albums stand on the shelf. Playlists and radio stations always stand by name."
+    },
+    {
+      "key": "look",
+      "type": "select",
+      "title": "Look",
+      "options": [
+        "Dark",
+        "Light",
+        "Follow the kiosk"
+      ],
+      "default": "Dark",
+      "group": "Shelf",
+      "description": "Dark is a shelf in a dark room, Light a shelf in daylight. Follow the kiosk takes whichever the kiosk shows. The spines and the item that is out keep their own colors in both."
+    },
+    {
+      "key": "server",
+      "type": "string",
+      "title": "Music Assistant address",
+      "default": "",
+      "placeholder": "http://192.168.1.10:8095",
+      "group": "Shelf",
+      "description": "Optional. Leave it empty: Music Shelf reads the address off the player above. Fill it in only when the covers stay empty, because the kiosk reaches Music Assistant under another address than Home Assistant does. The covers come from Music Assistant's picture proxy, which also serves covers of streaming services when the kiosk has no internet."
+    },
+    {
+      "key": "closeAfter",
+      "type": "number",
+      "title": "Back to the shelf after",
+      "default": 30,
+      "min": 0,
+      "max": 300,
+      "step": 5,
+      "unit": "s",
+      "group": "Shelf",
+      "description": "An item you only browse goes back by itself after this time without a touch. 0 keeps it out. An item that plays stays out."
+    },
+    {
+      "key": "debug",
+      "type": "boolean",
+      "title": "Show readings",
+      "default": false,
+      "group": "Development",
+      "description": "A line at the top left with what the view works out, such as the layout class, the last command and the address the covers come from. For bug reports."
+    }
+  ],
+  "commands": [
+    {
+      "id": "open",
+      "title": "Show the shelf"
+    },
+    {
+      "id": "close",
+      "title": "Back to the shelf"
+    },
+    {
+      "id": "stop",
+      "title": "Stop and shelve"
+    },
+    {
+      "id": "pause",
+      "title": "Play or pause"
+    },
+    {
+      "id": "press",
+      "title": "Shelf button"
+    }
+  ],
+  "views": [
+    {
+      "key": "shelf",
+      "title": "Music Shelf",
+      "icon": "mdi:album",
+      "layout": "full_bleed",
+      "template": "views/music-shelf.json"
+    }
+  ]
+}

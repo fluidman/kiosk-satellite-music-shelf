@@ -1,0 +1,207 @@
+// Draws the drawings of a Music Shelf template with the app's own vector widget and writes each as
+// a PNG, on the stage of the look that is on, in the dark look and in the light one, to look at a
+// change without a device. Only drawings are drawn here, not the blocks around them: the shelf, the
+// spines beside the item that is out, and the letter index.
+// Run from the app's folder, with MS_TEMPLATE the template to draw and MS_OUT the folder the images
+// go to: MS_TEMPLATE=<plugin>/assets/cards/music-shelf.json MS_OUT=<some folder> flutter test test/ms_render_test.dart
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kiosk_satellite/ui/native_dashboard/template_expr.dart';
+import 'package:kiosk_satellite/ui/native_dashboard/vector_view.dart';
+
+const basics = {
+  'round', 'floor', 'ceil', 'abs', 'min', 'max', 'clamp', 'sin', 'sqrt', 'pow', 'num', 'str',
+  'lower', 'upper', 'len', 'contains', 'slice', 'join', 'filter', 'fixed', 'pad', 'encode',
+  'map', 'count', 'any', 'all', 'find', 'sum',
+};
+
+/// What a drawing reads: names, the three functions the app adds, and the expressions that fail.
+class Scope implements TemplateScope, TemplateFailures {
+  final Map<String, Object?> names;
+  final List<String> problems;
+  final Map<String, Object?> attributes;
+  final String playerState;
+  Scope(this.names, this.problems, this.attributes, this.playerState);
+
+  @override
+  Object? name(String name) => names[name];
+
+  @override
+  Object? call(String fn, List<Object?> args) {
+    if (fn == 'state') return playerState;
+    if (fn == 'attr') return attributes['${args[0]}.${args[1]}'];
+    if (fn == 'name') return 'Kitchen';
+    if (!basics.contains(fn)) return null; // such as `color` for a skin color, which a drawing has none of
+    return basicTemplateFunction(fn, args);
+  }
+
+  @override
+  void failed(String expression, String error) =>
+      problems.add('$error  in  ${expression.length > 160 ? '${expression.substring(0, 160)}...' : expression}');
+
+  Scope with_(Map<String, Object?> more) => Scope({...names, ...more}, problems, attributes, playerState);
+}
+
+Map<String, Object?> item(int i) => {
+      'uri': 'library://album/$i',
+      'name': i == 1 ? 'A Very Long Album Title That Does Not Fit On A Spine At All' : 'Album $i',
+      'sub': i == 1 ? 'Someone With A Long Name And A Band Behind Him' : 'Artist $i',
+      'bg': ['#23324D', '#4A2B2B', '#2B4A33', '#3B2F4A', '#5A4630', '#2A3A4A', '#5B2B3A', '#2F4A4A'][i % 8],
+      'fg': '#F4EFE6', 'ac': '#F2A93B',
+      'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
+      'id': '$i', 'p': 'library', 'gi': i == 2 ? '' : 'mdi:guitar-electric',
+      'sv': i == 4 ? ['#5FD068', '#8CCBFF', '#B8B2AA'] : ['#8CCBFF'],
+    };
+
+Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, String look = 'Dark'}) => {
+      'albums': [for (var i = 0; i < 30; i++) item(i)],
+      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
+      'radios': <Object?>[],
+      'tab': tab, 'letter': 'C', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
+      'loading': false, 'last': 'open [albums, 7, 272]',
+      'player': 'media_player.kitchen', 'debug': false, 'look': look,
+    };
+
+Map<String, Object?> album(int i) => {
+      'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
+      'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
+      'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
+      'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, 'h': 272, 'opening': false, 'loading': false,
+      'meta': '1999 · 12 tracks · 40 min',
+      'tracks': [
+        for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'}
+      ],
+      'badge': 'Music Assistant', 'q': 'FLAC 24/96', 'queue': ['library://track/2', 'library://track/1'],
+    };
+
+/// The names the template works out at its root, as the view does, in their order.
+Scope rooted(Map root, Map<String, Object?> data, {bool compact = true}) {
+  final problems = <String>[];
+  final entity = 'media_player.kitchen';
+  var scope = Scope({
+    'view': {'path': 'music', 'title': 'Music'},
+    'size': {'row': compact ? 48 : 56},
+    'config': {},
+    'skin': {'dark': true},
+    'data': data,
+  }, problems, {
+    '$entity.volume_level': 0.45,
+    '$entity.is_volume_muted': false,
+    '$entity.shuffle': false,
+    '$entity.media_title': 'Track 2',
+    '$entity.media_content_id': 'library://track/2',
+    '$entity.media_album_name': 'Album 7',
+    '$entity.media_playlist': '',
+    '$entity.media_channel': '',
+    '$entity.media_position': 83,
+    '$entity.media_duration': 200,
+  }, 'idle');
+  final let = root['let'] as Map;
+  let.forEach((key, raw) {
+    scope = scope.with_({'$key': raw is String && raw.startsWith('=') ? TemplateValue(raw).of(scope) : raw});
+  });
+  return scope;
+}
+
+/// The stage of the look that is on, as the template names it at its root.
+Color stageOf(Scope scope) {
+  final name = scope.names['stage'];
+  final code = name is String && name.startsWith('#') ? name : '#120D0A';
+  return Color(int.parse(code.replaceFirst('#', '0xFF')));
+}
+
+/// One drawing, as large as it is on the shelf, written as a PNG in the folder.
+Future<void> draw(WidgetTester tester, List<(Map, double)> drawings, double height, String name, String folder) async {
+  final key = GlobalKey();
+  final width = drawings.fold(0.0, (sum, d) => sum + d.$2 + 6);
+  await tester.binding.setSurfaceSize(Size(width + 32, height + 32));
+  await tester.pumpWidget(MaterialApp(
+    home: Center(
+      child: RepaintBoundary(
+        key: key,
+        child: ColoredBox(
+          color: stageOf(drawings.first.$1['scope'] as Scope),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (block, w) in drawings)
+                  SizedBox(width: w, child: VectorView(block: block, scope: block['scope'] as Scope, run: (action) {}, fontFamily: 'Inter')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  ));
+  // The paths of the icons arrive from the app's assets, and the drawing asks to be drawn again then.
+  for (var i = 0; i < 12; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump();
+  }
+  await tester.runAsync(() async {
+    final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$folder/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  final templateFile = Platform.environment['MS_TEMPLATE'];
+  final out = Platform.environment['MS_OUT'];
+  setUpAll(() async {
+    final font = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+    await font.load();
+  });
+
+  testWidgets('shelf, spines beside the item that is out, letter index', (tester) async {
+    if (templateFile == null || out == null) {
+      fail('Name the template in MS_TEMPLATE and the folder for the images in MS_OUT.');
+    }
+    Directory(out).createSync(recursive: true);
+    final root = jsonDecode(File(templateFile).readAsStringSync()) as Map<String, dynamic>;
+    final main = root['children'][1] as Map;
+    final shelfStack = main['children'][1] as Map;
+    final shelf = ((shelfStack['children'][0] as Map)['children'][0] as Map);
+    final row = ((shelfStack['children'][1] as Map)['children'][1] as Map);
+    final before = row['children'][0] as Map;
+    final after = ((row['children'][3] as Map)['children'][0] as Map);
+    // The bar under the shelf is a row: the drawing of the index, then refresh and the player.
+    final index = (((main['children'][5] as Map)['child'] as Map)['children'][0] as Map);
+
+    final problems = <String>{};
+    // Both looks: the dark one and the light one. Album 7 is what the player plays, so its spine
+    // wears the accent.
+    for (final look in ['Dark', 'Light']) {
+      final closed = rooted(root, {'library': library(look: look)});
+      shelf['scope'] = closed;
+      await draw(tester, [(shelf, 788)], 280, 'shelf-$look', out);
+
+      final opened = rooted(root, {'library': library(look: look), 'album': album(7)});
+      before['scope'] = opened;
+      after['scope'] = opened;
+      final step = (opened.names['step'] as num).toDouble();
+      await draw(tester, [(before, 2 * step - 3), (after, 788 - 2 * step + 3 - 6)], 280, 'neighbours-$look', out);
+
+      // As wide as the index is on an Echo Show 5, where refresh and the player take the rest.
+      index['scope'] = closed;
+      await draw(tester, [(index, 650)], 44, 'index-$look', out);
+
+      problems.addAll(closed.problems);
+      problems.addAll(opened.problems);
+    }
+    if (problems.isNotEmpty) {
+      stdout.writeln(problems.take(20).join('\n'));
+    }
+    expect(problems, isEmpty);
+  });
+}

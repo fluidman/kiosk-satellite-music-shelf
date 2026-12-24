@@ -1,0 +1,266 @@
+// Reads a view template with the app's own expression engine and works every expression out with
+// sample data, the way the view draws it: a shelf without an item that is out, and one with.
+// Run from the app's folder: dart tool/ms_check.dart <template.json>
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import '../lib/ui/native_dashboard/template_expr.dart';
+
+const basics = {
+  'round', 'floor', 'ceil', 'abs', 'min', 'max', 'clamp', 'sin', 'sqrt', 'pow', 'num', 'str',
+  'lower', 'upper', 'len', 'contains', 'slice', 'join', 'filter', 'fixed', 'pad', 'encode',
+  'map', 'count', 'any', 'all', 'find', 'sum',
+};
+
+/// What the view reads: names, the three functions the app adds, and the expressions that fail.
+class Scope implements TemplateScope, TemplateFailures {
+  final Map<String, Object?> names;
+  final List<String> problems;
+  final Map<String, Object?> attributes;
+  final String playerState;
+  Scope(this.names, this.problems, this.attributes, this.playerState);
+
+  @override
+  Object? name(String name) => names[name];
+
+  @override
+  Object? call(String fn, List<Object?> args) {
+    if (fn == 'state') return playerState;
+    if (fn == 'attr') return attributes['${args[0]}.${args[1]}'];
+    if (fn == 'name') return 'Kitchen';
+    if (!basics.contains(fn)) {
+      problems.add('no function $fn');
+      return null;
+    }
+    return basicTemplateFunction(fn, args);
+  }
+
+  @override
+  void failed(String expression, String error) =>
+      problems.add('$error  in  ${expression.length > 160 ? '${expression.substring(0, 160)}...' : expression}');
+
+  Scope with_(Map<String, Object?> more) => Scope({...names, ...more}, problems, attributes, playerState);
+}
+
+int expressions = 0;
+final Map<String, Object?> seen = {};
+
+Object? value(Object? raw, Scope scope, String where) {
+  if (raw is String && raw.startsWith('=')) {
+    expressions++;
+    final out = TemplateValue(raw).of(scope);
+    seen[where] = out;
+    return out;
+  }
+  if (raw is Map) {
+    final out = <String, Object?>{};
+    raw.forEach((key, v) => out['$key'] = value(v, scope, '$where.$key'));
+    return out;
+  }
+  if (raw is List) {
+    return [for (var i = 0; i < raw.length; i++) value(raw[i], scope, '$where[$i]')];
+  }
+  return raw;
+}
+
+/// One block of the template, as the view builds it: its `let` first, then everything in it.
+void walk(Map node, Scope scope, String where) {
+  var s = scope;
+  final let = node['let'];
+  if (let is Map) {
+    s = scope.with_({});
+    let.forEach((key, raw) => s.names['$key'] = value(raw, s, '$where.let.$key'));
+  }
+  if (node['type'] == 'vector') {
+    final wide = node['width'] == 22;
+    s = s.with_({'box': {'w': wide ? 22 : s.names['spineW'], 'h': wide ? 16 : 272}});
+  }
+  for (final key in node.keys) {
+    if (key == 'let' || key == 'template') continue;
+    final raw = node[key];
+    if (key == 'items' && node['template'] is Map) {
+      final items = value(raw, s, '$where.items');
+      final template = node['template'] as Map;
+      if (items is List) {
+        for (var i = 0; i < math.min(items.length, 4); i++) {
+          walk(template, s.with_({'item': items[i], 'index': i}), '$where.items[$i]');
+        }
+      }
+      continue;
+    }
+    if (key == 'ops' && raw is List) {
+      ops(raw, s, '$where.ops');
+      continue;
+    }
+    if (key == 'channels' && raw is Map) {
+      raw.forEach((name, spec) => value(spec, s, '$where.channels.$name'));
+      continue;
+    }
+    if (raw is Map) {
+      walk(raw, s, '$where.$key');
+    } else if (raw is List) {
+      for (var i = 0; i < raw.length; i++) {
+        final entry = raw[i];
+        if (entry is Map) {
+          walk(entry, s, '$where.$key[$i]');
+        } else {
+          value(entry, s, '$where.$key[$i]');
+        }
+      }
+    } else {
+      value(raw, s, '$where.$key');
+    }
+  }
+}
+
+/// The drawing of a vector: its operations, with those of a group and of a repeat inside.
+void ops(List list, Scope scope, String where) {
+  for (var i = 0; i < list.length; i++) {
+    final op = list[i];
+    if (op is! Map) continue;
+    final type = op['type'];
+    if (type == 'repeat') {
+      final items = value(op['items'], scope, '$where[$i].items');
+      final inner = op['ops'];
+      if (items is List && inner is List) {
+        for (var n = 0; n < math.min(items.length, 4); n++) {
+          ops(inner, scope.with_({'item': items[n], 'index': n}), '$where[$i].items[$n]');
+        }
+      }
+      continue;
+    }
+    for (final key in op.keys) {
+      if (key == 'ops' && op[key] is List) {
+        ops(op[key] as List, scope, '$where[$i].ops');
+      } else {
+        value(op[key], scope, '$where[$i].$key');
+      }
+    }
+  }
+}
+
+Map<String, Object?> item(int i) => {
+      'uri': 'library://album/$i',
+      'name': i == 1 ? 'A Very Long Album Title That Does Not Fit On A Spine At All' : 'Album $i',
+      'sub': i == 1 ? 'Someone With A Long Name And A Band Behind Him' : 'Artist $i',
+      'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B',
+      'img': i == 3 ? null : 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
+      'id': '$i', 'p': 'library', 'gi': i == 2 ? '' : 'mdi:guitar-electric',
+      'sv': i == 4 ? ['#5FD068', '#8CCBFF', '#B8B2AA'] : ['#8CCBFF'],
+    };
+
+Map<String, Object> album(int i, {bool opening = false, int? height = 272}) => {
+      'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
+      'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
+      'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
+      'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, if (height != null) 'h': height,
+      if (opening) 'opening': true, 'loading': false, 'meta': '1999 · 12 tracks · 40 min',
+      'tracks': [
+        for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'}
+      ],
+      'badge': 'Music Assistant', 'q': 'FLAC 24/96', 'queue': ['library://track/2', 'library://track/1'],
+    };
+
+/// One drawing of the stage. data is what the plugin published, layout "short" or "medium". On a
+/// card there is no header of Kiosk Satellite: the view is only a name, the settings are the card's,
+/// and the dashboard's row height says whether the screen is short.
+void draw(Map template, Map<String, Object?> data, String layout, String playerState,
+    {bool shuffled = false, int inset = 60, bool card = false, bool bare = false}) {
+  if (card) {
+    // A card gets the settings of the dashboard, not of the plugin: the plugin tells the player along.
+    final library = data['library'];
+    if (library is Map) data = {...data, 'library': {...library, 'player': 'media_player.kitchen', 'debug': true}};
+  }
+  final entity = 'media_player.kitchen';
+  final attributes = {
+    '$entity.volume_level': 0.45,
+    '$entity.is_volume_muted': false,
+    '$entity.shuffle': shuffled,
+    '$entity.media_title': 'Track 2',
+    '$entity.media_content_id': 'library://track/2',
+    '$entity.media_album_name': 'Album 7',
+    '$entity.media_playlist': '',
+    '$entity.media_channel': '',
+    '$entity.media_position': 83,
+    '$entity.media_duration': 200,
+  };
+  final problems = <String>[];
+  final scope = Scope({
+    // A card's view is a name, or nothing at all when the dashboard has none.
+    'view': card
+        ? (bare ? null : {'path': 'music', 'title': 'Music'})
+        : {'layout': layout, 'headerInset': inset},
+    'size': {'row': layout == 'short' ? 48 : 56, 'title': 16.5, 'gap': 6},
+    'config': card ? {} : {'player': entity, 'debug': false},
+    'data': data,
+    'anim': {'a': 5.0, 'b': 9.0, 'c': 12.0},
+    'value': 0.5,
+  }, problems, attributes, playerState);
+  walk(template, scope, layout);
+  final failed = problems.toSet();
+  final out = data['album'], lib = data['library'];
+  final item = out is Map ? 'item ${out['i']}' : 'shelf';
+  final opening = out is Map && out['opening'] == true ? ' opening' : '';
+  final tab = lib is Map ? '${lib['tab']}' : '-';
+  final window = lib is Map ? '${lib['window']}' : '-';
+  stdout.writeln('$item$opening'
+      ' ${card ? 'as a card' : 'as a view'} in $layout, player $playerState, tab $tab, window $window: '
+      '${failed.isEmpty ? 'all worked out' : failed.join(' | ')}');
+}
+
+Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0}) => {
+      'albums': [for (var i = 0; i < 9; i++) item(i)],
+      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
+      'radios': <Object?>[],
+      'tab': tab, 'letter': '', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
+      'loading': false, 'last': 'open [albums, 7, 272]',
+    };
+
+void main(List<String> args) {
+  final template = jsonDecode(File(args[0]).readAsStringSync()) as Map<String, dynamic>;
+  for (final layout in ['short', 'medium']) {
+    draw(template, {'library': library()}, layout, 'idle');
+    draw(template, {'library': library(window: 0)}, layout, 'playing');
+    draw(template, {'library': library(), 'album': album(0, opening: true, height: null)}, layout, 'idle');
+    draw(template, {'library': library(), 'album': album(0)}, layout, 'playing');
+    draw(template, {'library': library(), 'album': album(1)}, layout, 'paused');
+    draw(template, {'library': library(), 'album': album(7, opening: true)}, layout, 'playing', shuffled: true);
+    draw(template, {'library': library(), 'album': album(7)}, layout, 'playing', shuffled: true);
+    draw(template, {'library': library(start: 4), 'album': album(8)}, layout, 'playing');
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1)}, layout, 'playing');
+    draw(template, {'library': library(tab: 'radios')}, layout, 'idle');
+  }
+  draw(template, {'library': null, 'album': null}, 'short', 'idle');
+  draw(template, {'library': {'loading': true}, 'album': null}, 'short', 'idle');
+  draw(template, {'library': {...library(), 'error': 'Music Assistant did not answer.'}}, 'short', 'idle');
+  draw(template, {'library': library(), 'album': album(2, height: 640)}, 'medium', 'playing', inset: 64);
+  draw(template, {'library': library(), 'album': album(2)}, 'medium', 'idle', inset: 64);
+
+  // The same as a card on a native dashboard: no header, the player from the data.
+  for (final layout in ['short', 'medium']) {
+    draw(template, {'library': library()}, layout, 'idle', card: true);
+    draw(template, {'library': library(), 'album': album(0, opening: true)}, layout, 'playing', card: true);
+    draw(template, {'library': library(), 'album': album(1)}, layout, 'playing', card: true);
+    draw(template, {'library': library(), 'album': album(7)}, layout, 'paused', card: true, shuffled: true);
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1)}, layout, 'playing', card: true);
+  }
+  draw(template, {'library': null, 'album': null}, 'short', 'idle', card: true);
+  for (final layout in ['short', 'medium']) {
+    draw(template, {'library': library()}, layout, 'idle', card: true, bare: true);
+    draw(template, {'library': library(), 'album': album(4)}, layout, 'playing', card: true, bare: true);
+  }
+
+  // A few values as the view works them out, to read.
+  stdout.writeln('$expressions expressions worked out.');
+  for (final where in seen.keys) {
+    if (where.endsWith('.coverW') || where.contains('.text') || where.contains('.navigation_path')) {
+      final out = seen[where];
+      var shown = seen[where];
+      if (shown is Map) shown = shown['navigation_path'] ?? shown['text'];
+      stdout.writeln('  $where = $shown');
+    }
+  }
+  final refused = seen.entries.where((e) => e.value == null && e.key.endsWith('navigation_path'));
+  exit(refused.isEmpty ? 0 : 1);
+}

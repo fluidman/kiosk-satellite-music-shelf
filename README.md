@@ -1,0 +1,310 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="Music Shelf" width="112">
+
+# Music Shelf for Kiosk Satellite
+
+**The library of your Music Assistant as spines on a shelf that fills the screen.**
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=fluidman/kiosk-satellite-music-shelf)
+
+[What it does](#what-it-does) · [Roadmap](#roadmap) · [Installation](#installation) · [Set up](#set-up) · [Your privacy](#your-privacy) · [Tested devices](#tested-devices) · [Support](#support)
+
+</div>
+
+A [Kiosk Satellite](https://kiosksatellite.com) plugin that shows the albums, playlists and radio
+stations of your [Music Assistant](https://www.music-assistant.io) library as spines on a shelf that
+fills the screen. Swipe along the shelf, or choose a letter to jump to the artists under it. Tap a spine
+and the item comes out where it stood: its cover unfolds, with its tracks and the playback controls
+beside it. Tap a track and the album plays from there, on the speaker of that room.
+
+> [!NOTE]
+> This plugin was written with the assistance of an AI coding assistant (ZCode). Every change goes
+> through the plugin's test suite, and every release is tried on an Echo Show 5 (1st gen) and on a
+> Lenovo Smart Display 10 before it is published. See [Tested devices](#tested-devices).
+
+**Status:** the view for albums is finished for now: CDs on a shelf. Version 0.4.2 ran on an Echo
+Show 5 (1st gen) and on a Lenovo Smart Display 10. The other kinds of library follow, each with a
+look of its own and a major release of its own. See [Roadmap](#roadmap).
+
+## Requirements
+
+| | |
+| --- | --- |
+| **Kiosk Satellite** | 2026.12.29 or later, because the view is a plugin view. |
+| **Music Assistant** | Set up on the kiosk under **Settings > Media Player** (server address and token). The plugin reads the library through the kiosk's own connection and never sees the token. |
+| **Home Assistant** | With the [Music Assistant integration](https://www.home-assistant.io/integrations/music_assistant/). The transport buttons and the volume go through the player's entity. |
+
+## What it does
+
+- **The shelf** fills the screen between two strips. The strip above it holds the rows **Albums**,
+  **Playlists** and **Radio**, in the middle. The bar under it is the letter index, with refresh and
+  the player at its right. The shelf holds up to 200 items of each kind.
+- **A spine** is read from the top down: a small symbol that tells the item's genre at its head, its
+  title under it, and near the foot its artist over the colors of up to two services the item is on.
+  Light blue is Music Assistant's library, green is Spotify, grey is local files. Albums stand by
+  artist. There are twelve symbols, one per family of music: a guitar for rock, a microphone for hip
+  hop, a note for pop, a saxophone for jazz and so on. Music Assistant rarely has a genre for an album
+  itself, so an album takes the genre of its artist; an album by someone without a genre has the album
+  symbol.
+- **The letter index** under the shelf starts the row with the items under that letter. Tap the letter
+  again and the row starts at its beginning. Letters without an item are dimmed.
+- **Dark or light.** The shelf stands in a dark room or in daylight, as you choose, or as the kiosk
+  shows. The spines and the item that is out keep their own colors in both.
+- **An item comes out where its spine stood,** as on a shelf of records. Up to two spines stay before
+  it. The item is as tall as the spines: its cover, and under it a band in the item's colors with
+  previous, play, next, shuffle and the volume. The band takes what the controls need and the cover
+  the rest, so the volume is never cut off, whatever the screen. Beside it are the artist, the year, a
+  progress bar to drag with the time on both sides, and the tracks with their lengths. The spines
+  after it take a little more of the width than the tracks, in a row that does not scroll; what does
+  not fit of it leaves the screen. A tap on the spine only opens the item. Playback starts from play,
+  from the cover or from a track.
+- **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
+- **Playing:** the play button pauses what plays, goes on with the album where it was paused, and
+  starts the album when the player plays something else or nothing. Previous and next skip within the
+  album that is out. The spine of the album that plays has the accent over its head.
+- **The track that plays** has moving bars, and a pause sign while the album is paused. An album that
+  plays is not put back. Nor is one whose tracks the player still holds when Music Assistant switches
+  a paused player off after a while.
+- **Service and quality:** a small badge at the head of the band names the service the item is played
+  from and the quality of its best copy, such as Music Assistant · FLAC 24/96.
+- **Holding a track** offers **PLAY NEXT** and **ADD TO THE END**.
+- **Stop & shelve:** the **X SHELF** pill stops what plays of the item and puts it back. Holding the
+  pill only puts it back, and the music goes on.
+- **Shuffle** is Music Assistant's. With it on, the tracks stand in the order the queue plays them.
+- **Back by itself:** when 30 seconds pass without a touch and nothing of the item plays, the item
+  goes back. Another time can be set.
+- **The library is live.** It is read when the kiosk starts, when the view opens after ten minutes, and
+  again when Music Assistant reports a change while the view shows.
+
+## Roadmap
+
+Every kind of library gets a shelf of its own, the way it looks in a real one. Albums are there; the
+others follow one after the other, each in a major release of its own.
+
+| Kind of library | Its shelf | |
+| --- | --- | --- |
+| Albums | CDs on a shelf, their spines side by side | Done. This is what Music Shelf shows today. |
+| Playlists | Cassettes in a cassette deck | Next. |
+| Podcasts | Magazines in a rack | Planned. |
+| Audiobooks | Books in different heights, widths and colors | Planned. |
+| Radio stations | A look of their own | Planned. |
+
+Also planned: a search.
+
+## Installation
+
+### Community Plugins (Recommended)
+
+Once Music Shelf is listed in [Community Plugins](https://kiosksatellite.com/plugins/), the button
+below opens it in your Kiosk Satellite, where you review it and choose **Trust and install**.
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=fluidman/kiosk-satellite-music-shelf)
+
+Or search for `Music Shelf` in **Settings > Plugin Manager > Browse plugins** in Kiosk Satellite.
+
+### Manual
+
+**From the repository:** open **Settings > Plugin Manager** on the kiosk, or **Plugin Manager** in
+Remote Admin, and turn on **Enable Plugins**. Choose **Add plugin**, paste
+`https://github.com/fluidman/kiosk-satellite-music-shelf` and choose **Preview**. Review the plugin and
+choose **Trust and install**. This installs the latest release.
+
+**From a ZIP,** for a build of your own:
+
+1. Build the package: `python tools/build.py`. It needs Python 3, JDK 17 or newer and an Android SDK.
+2. Under **Settings > Plugin Manager > Developer Tools**, choose **Install from ZIP** on the kiosk or in
+   Remote Admin and pick `dist/music-shelf-<version>.zip`.
+
+Then enable **Music Shelf** and set its player under [Set up](#set-up), and open it as a view or as a
+card:
+
+- **As a view:** under **Settings > Navigation**, place **Music Shelf** in the Compass layout. The
+  small **MUSIC SHELF** label at the top left belongs to Kiosk Satellite, as does the Close button at
+  the top right; a plugin cannot hide either. In the center of the Compass the view has no Close
+  button. The view's rows stand in the middle of that top strip and keep clear of both.
+- **As a card, without label and Close button:** on a dashboard of Kiosk Satellite, choose **Add
+  card** and then **Music Shelf**, on the kiosk or in Remote Admin. Under **Size** give the card all
+  12 columns and as many **Rows** as fit: 7 on an Echo Show 5. A dashboard draws nothing over its
+  cards, so the stage should reach the edges: give the dashboard no header and no footer, margins
+  of 0 and the background `#120D0A`, the color of the stage. The card takes the player and the other
+  settings from the plugin's settings page, and the plugin loads the library while the card is on
+  screen.
+
+## Set up
+
+1. **Player:** pick the Music Assistant player of the room the kiosk is in. Albums are started on the
+   queue this entity names and tracks are added to it, so it has to be a Music Assistant player.
+2. **Album order:** by artist, by name or by recently added. Playlists and radio stations stand by name.
+3. **Look:** **Dark** is a shelf in a dark room, **Light** a shelf in daylight. **Follow the kiosk**
+   takes whichever the kiosk shows.
+4. **Music Assistant address:** leave it blank. Music Shelf reads the address off the player, from
+   where Home Assistant loads the player's picture. Fill it in only when the covers stay empty,
+   because the kiosk reaches Music Assistant under another address than Home Assistant does. Then
+   type where Music Assistant runs on your network, such as `http://192.168.1.10:8095`, as under
+   **Settings > Media Player**.
+5. **Back to the shelf after:** how many seconds without a touch an item goes back by itself when
+   nothing of it plays. 0 keeps it out.
+6. **Show readings** is for bug reports. It puts a line at the top left with what the view works out,
+   and with the address the covers come from.
+
+## Your privacy
+
+- Music Shelf sends nothing of its own to anyone. It only uses the connections the kiosk already
+  has: to Home Assistant and to Music Assistant.
+- It reads your library through the connection the kiosk already has to Music Assistant, and never
+  sees that token.
+- Playing goes through Music Assistant. The play, pause and volume buttons go through the player's
+  entity in Home Assistant.
+- The covers are loaded by the kiosk from Music Assistant's picture proxy, or from the address of a
+  streaming service's cover when the item is on one.
+
+## If something isn't working
+
+- **Letters instead of covers:** the kiosk does not reach Music Assistant under the address that was
+  read off the player. Type the address under **Music Assistant address** (see [Set up](#set-up)).
+- **"Music Assistant is not set up on this kiosk":** open **Settings > Media Player** on the kiosk and
+  enter the server address and a token.
+- **"Music Assistant did not answer":** the server is offline, or the kiosk does not reach it.
+- **"The player has no Music Assistant queue to add to":** the player is not a Music Assistant player.
+  Pick the Music Assistant player of the room.
+
+Still stuck? Open an [Issue](https://github.com/fluidman/kiosk-satellite-music-shelf/issues) with the
+device, the version of Kiosk Satellite and of Music Shelf, and what you did.
+
+## Support
+
+If Music Shelf is useful to you, you can support its development here:
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/fluidman)
+
+Bugs and wishes belong in [Issues](https://github.com/fluidman/kiosk-satellite-music-shelf/issues).
+For a bug, name the device, the version of Kiosk Satellite and of Music Shelf, and what you did; a
+screenshot from **Show readings** (see [Set up](#set-up)) says what the stage worked out.
+
+## Tested devices
+
+Every release is tried on both of these before it is published.
+
+| Device | Kiosk Satellite | Status |
+| --- | --- | --- |
+| Echo Show 5 (1st gen), 788 × 394 dp | 2026.12.33 | 0.4.2 ran on it. 0.4.3 and 0.4.4 are not tried on a device yet. |
+| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it. 0.4.3 and 0.4.4 are not tried on a device yet. |
+
+## Commands
+
+The plugin has five commands, each with its link on its page in the Plugin Manager. A dashboard link,
+a gesture or Home Assistant can run them.
+
+- `ks://plugin/music-shelf/open` shows the shelf, and puts an item that is out back.
+- `ks://plugin/music-shelf/open/<row>` shows a row: `albums`, `playlists` or `radios`.
+- `ks://plugin/music-shelf/open/<row>/<letter>` starts the row with the items under that letter.
+- `ks://plugin/music-shelf/open/<row>/<place>/<height>` pulls out the item at that place. The height
+  says how tall the shelf is, which the spine's tap passes on so the cover is made as wide; without it
+  the view takes a guess.
+- `ks://plugin/music-shelf/close` puts an item back, and the music goes on.
+- `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
+- `ks://plugin/music-shelf/pause` pauses, or goes on.
+- `ks://plugin/music-shelf/press/<button>` runs a button of the shelf: `refresh`, `play`,
+  `track/<number>`, `hold/<number>`, `cancel`, `playnext/<number>`, `append/<number>`, `previous`,
+  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>` and `shuffle`.
+
+## How it is built
+
+The plugin is small: one Java class, one Python script and the JSON template it writes.
+
+- `MusicShelfPlugin` reads the library with Music Assistant's `music/*/library_items` commands, the
+  artists when few albums name a genre, and the tracks of the item that is out. It publishes both as
+  card data. It starts an album at one track and adds tracks with `player_queues/play_media`, and it
+  reads the queue for the shuffled order.
+- Every control of the view is a dashboard link to one of the plugin's commands. So the plugin knows
+  when the item was last touched, and it puts it back when nobody touched it for a while.
+- `tools/stage.py` writes the stage, with the template blocks of Kiosk Satellite, to
+  `assets/views/music-shelf.json` and to `assets/cards/music-shelf.json`: the same stage for the view
+  and for the card. The template language has no include, so what is drawn more than once is a
+  repeat: the shelf is one drawing over the whole row, and the letter index another.
+- `tools/PlayHarness.java` drives the plugin without a device.
+- `tools/ms_check.dart` works every expression of the stage out with the expression engine of Kiosk
+  Satellite itself. It has to stand in a checkout of the app to reach the engine; see its first lines.
+  It is a test tool and not part of the plugin, and it holds no code of the app.
+- `tools/ms_render_test.dart` draws the drawings of the stage with the vector widget of Kiosk
+  Satellite itself and writes them as images, in the dark look and in the light one, to look at a
+  change without a device. It stands in a checkout of the app too.
+
+## Development
+
+```sh
+python tools/stage.py    # after a change to the stage
+python tools/test.py     # the manifest, the sources, 69 checks of the plugin, the templates, a built package
+python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
+python tools/icon.py     # assets/icon.png, only for another icon; needs Pillow
+```
+
+In a checkout of the Kiosk Satellite app, with `tools/ms_check.dart` in its `tool/` folder and
+`tools/ms_render_test.dart` in its `test/` folder, `dart tool/ms_check.dart <template>` works every
+expression out, and this writes the drawings as images:
+
+```sh
+MS_TEMPLATE=<this repository>/assets/cards/music-shelf.json MS_OUT=<a folder> flutter test test/ms_render_test.dart
+```
+
+The template language is documented in the
+[Kiosk Satellite plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins): blocks, expressions
+and actions in `docs/dashboard-cards.md`, what a view adds in `docs/views.md`, and the Music Assistant
+commands in `docs/music-assistant.md`.
+
+Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this template works around:
+
+- Expressions in `position` have no effect. A block is placed with rows, columns and spacers instead.
+- A row, a column and a stack have no padding, and a list of values does not hold expressions. What
+  needs padding is a box around it, with its padding as one expression.
+- A `repeat` block draws at most 50 items. The repeat of a drawing takes 200, and a drawing has at most
+  2000 operations: so the shelf is one drawing, at nine operations a spine.
+- A gradient of a drawing names where its colors stand (`stops`). With more than two colors and no
+  `stops`, it draws nothing. A box's gradient leaves them out. A list of values in a gradient is not
+  worked out, so its stops that depend on the drawing are one expression.
+- A stroke takes a gradient too. So the accent over the head of a spine is the stroke of the spine
+  itself, clear but for its first few pixels.
+- A scroll keeps its position while the template is redrawn, and starts over when it is hidden and shown
+  again. Only content narrower than the screen brings it back to its start. So after a jump the plugin
+  shows four spines first and the rest of the row a moment later, and the shelf stays under the item
+  that is out instead of being hidden.
+- A row wider than its space is cut at its own edge, without a word in a release build. So the spines
+  after the item that is out leave the screen.
+- A plugin may change its data ten times a second. The plugin publishes only what changed, and tries a
+  step again when Kiosk Satellite refused it for that reason.
+- A plugin cannot read the Music Assistant address the kiosk holds. The plugin reads it off the
+  player's entity in Home Assistant instead, and asks for it only when that does not work.
+- Every command a plugin declares is listed under **Actions** on its page in the Plugin Manager, and
+  a link runs only a declared command. So the shelf's own buttons are one command, `press`.
+- A template reads whether the kiosk's theme is dark as `skin.dark`. So the look can follow the kiosk.
+- The top strip of a full-screen view is where Kiosk Satellite puts its label and its Close button.
+  The view's rows stand in the middle of the screen, where neither reaches. Only the view has that
+  strip. The card stands on a dashboard, which draws nothing over it.
+
+## Publishing
+
+Tag a release `vX.Y.Z`. The included GitHub Actions workflow tests the source, builds it and attaches the
+manifest, the ZIP and the checksum. Kiosk Satellite accepts only releases published that way. Keep the
+plugin ID `music-shelf` stable once the plugin is published.
+
+To be listed in [Community Plugins](https://kiosksatellite.com/plugins/), the repository needs a
+license file GitHub recognizes, such a release, this README with its Installation section, and the
+icon `assets/icon.png` that the manifest names. Run the check of the directory first, then open a
+*Submit a plugin* issue on [kiosk-satellite-plugins](https://github.com/jxlarrea/kiosk-satellite-plugins):
+
+```sh
+python tools/community_plugins.py check https://github.com/fluidman/kiosk-satellite-music-shelf
+```
+
+## License
+
+Apache-2.0, see `LICENSE`. The build tools, the SDK sources and the workflow come from the
+[Kiosk Satellite plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins), also Apache-2.0.
+
+## Credits
+
+The look and the ways of working are inspired by [MASS](https://github.com/MrEcosse/MASS) by Beyond the
+Veg. Music Shelf contains none of its code, artwork or text, and was written from scratch for Kiosk
+Satellite. Music Shelf is not affiliated with MASS, with Kiosk Satellite, with Music Assistant or with
+Home Assistant.

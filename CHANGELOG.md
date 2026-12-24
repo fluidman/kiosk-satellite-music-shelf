@@ -1,0 +1,190 @@
+# Changelog
+
+All notable changes to Music Shelf are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.4.4] - 2026-12-24
+
+Checked without a device so far.
+
+### Added
+
+- **The Look setting:** Dark, Light or Follow the kiosk. Light is the shelf in daylight: a linen
+  stage, a pale board and the writing in brown. The spines and the item that is out keep their own
+  colors in both. Follow the kiosk takes whichever the kiosk shows.
+
+### Changed
+
+- **The rows stand in the middle of the strip above the shelf.** Refresh and the player moved to the
+  right of the bar under the shelf, where only the letter index was. The index takes the width that is
+  left, and the player's name is cut where that is little.
+- **The album that plays wears the accent as a bar over the head of its spine,** as it did at first,
+  no longer as a frame around the spine.
+
+### Fixed
+
+- **On a tall shelf the volume is no longer cut off,** as on a Lenovo Smart Display 10. The band
+  under the cover took three tenths of the item, which is not room for the large controls. The band
+  now takes what they need, and the cover is what is left. The controls are large where the item is
+  tall enough for them, from 360 dp, and small on a shorter shelf, whatever the screen's class says.
+  On an Echo Show 5 nothing changes: a band of 82 and a cover of 212.
+
+## [0.4.3] - 2026-12-24
+
+Checked without a device so far.
+
+### Changed
+
+- **Five commands instead of nineteen.** Every command a plugin declares is listed under **Actions**
+  on its page in the Plugin Manager, and the shelf had nineteen there. They are bundled now: `open`
+  shows the shelf, a row, a row under a letter, or pulls out an item; `close`, `stop` and `pause` do
+  what they say; and `press/<button>` runs a button of the shelf, such as `press/track/3` or
+  `press/volume/40`. A gesture or a dashboard link that names one of the old commands needs the new
+  one; see *Commands* in the README.
+
+### Added
+
+- **The Music Assistant address is found by itself.** Home Assistant loads the player's picture from
+  Music Assistant's picture proxy, whose address names the server, and the plugin reads it off the
+  player's entity. The **Music Assistant address** setting stays for when that address is not the one
+  the kiosk reaches, and can be left blank.
+
+## [0.4.2] - 2026-12-24
+
+The same look, written smaller, so that there is room for a look of its own for each kind of library.
+Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10, and drawn with the vector widget
+of Kiosk Satellite itself: `tools/ms_render_test.dart` writes the drawings of the stage as images.
+
+### Changed
+
+- **The shelf is one drawing.** The spine was written six times: for four windows of the shelf, and
+  for the spines before and after the item that is out. The repeat of a drawing takes 200 items where
+  a repeat block takes 50, so the shelf is one drawing in the scroll, and each of the other two a
+  drawing of its own. What does not move in a drawing is recorded once.
+- **The letter index is one drawing** too, with a letter's share of the bar each. It was the same
+  block 26 times.
+- The stage is 25.7 KB. It was 43.1 KB. A card's template may be 64 KB and a view's 128 KB.
+- A spine shows the colors of two services at most. A drawing has at most 2000 operations, a spine
+  takes nine, and so 200 spines keep within that whatever they are on.
+
+### Added
+
+- An icon, drawn by `tools/icon.py`.
+- `tools/ms_render_test.dart`, which stands in a checkout of the app as `tools/ms_check.dart` does.
+
+## [0.4.1] - 2026-12-24
+
+What 0.4.0 showed on an Echo Show 5, laid out by a sketch of the user's, and a card for dashboards.
+Not tried on a device on its own; 0.4.2, which holds all of it, was. `python tools/test.py` drives the
+plugin through what the view and the card ask with a host that answers from sample data and refuses
+the eleventh change in a second, and `tools/ms_check.dart` works every expression of the stage out
+with the expression engine of Kiosk Satellite itself, as a view and as a card.
+
+### Changed
+
+- **An item comes out where its spine stood,** as on a shelf of records, no longer over the shelf in a
+  panel. Up to two spines stay before it, as many as there are. The spines after it take a little more
+  of the width than the tracks beside the cover, in a row that does not scroll while the item is out;
+  what does not fit of it leaves the screen.
+- **The item is as tall as the spines,** and a little narrower: four fifths of their height. Its cover
+  is over a band in the item's colors, three tenths of the height, that says where the item comes from
+  and holds previous, play, next, shuffle and the volume. That leaves the room beside the cover to the
+  artist, the title, the progress and the tracks: six of them are read where four were.
+- **The cover unfolds** from the width of the spine it came out of, and the band and the tracks fade in
+  while it does.
+- **The rows, refresh and the player are in the strip above the shelf,** where only Kiosk Satellite's
+  label and Close button stood. The view keeps clear of both. The bar under the shelf is only the letter
+  index now, spread over the whole width with a letter's share for each.
+- **A spine reads from the top down:** the genre's symbol at the top, the title under it, the artist at
+  the foot above the colors of the services. Before, both lines stood in the middle of the spine and
+  the symbol and the colors floated around them. The accent bar at the head of a spine is gone; the
+  item that is out, and the album that plays, are outlined in the accent instead.
+- **The playback symbols have no circles around them.** Before, previous, play and next had one and
+  shuffle and the volume had none. On the band they take the item's colors: its accent for play and
+  for shuffle when it is on, its text color for the rest.
+- A spine is lit from the left and shadowed at its right edge, so it looks round.
+
+### Fixed
+
+- **The cover shows.** It sat in a column, which does not read a width, so it came out without one
+  and most of it was black. It is a box now, as wide as the item.
+- **The plugin reads the covers the way Music Assistant names them:** the pictures of an album with the
+  id of each one's copy on the server's picture proxy. It takes the proxy first, as the kiosk does,
+  which also serves the covers of streaming services when the kiosk has no internet. A plugin cannot
+  read the server's address from the kiosk's settings, so that is the new **Music Assistant address**
+  setting. Without it, a picture that is on the internet still loads, and one that is only on the
+  server shows a letter.
+- The track lengths ran into the right edge of the item. The tracks sit in a box with padding.
+- A letter jump while an item was out left it out, over a row that no longer had it in view. The item
+  goes back first.
+
+### Added
+
+- **A card for the dashboards of Kiosk Satellite,** under **Add card** as **Music Shelf**. It shows the
+  same stage as the view, and a dashboard draws neither Kiosk Satellite's label nor its Close button
+  over it. The plugin reads the library while the card is on screen, and hands the card the player and
+  the other settings, since a card has settings of its own and none of the plugin's.
+- **The genre's symbol on a spine is one of twelve,** a guitar for rock, a microphone for hip hop, a
+  note for pop, a saxophone for jazz and so on, each for a family of music. Music Assistant rarely has
+  a genre for an album itself, so an album takes the genre of its artist: the plugin reads the artists
+  once the library is there, when few albums name a genre. An album by someone without a genre has the
+  album symbol, as before.
+- The **Music Assistant address** setting.
+- `open` takes the shelf's height as a third argument, which the spine's tap passes on.
+- `tools/ms_check.dart`.
+
+## [0.4.0] - 2026-12-24
+
+Tried on an Echo Show 5. Before that, everything below was checked without one: `python tools/test.py`
+reads every expression of the view with the app's rules, and drives the plugin through what the view
+asks with a host that answers from sample data.
+
+### Added
+
+- **The library comes live from Music Assistant:** albums, playlists and radio stations, read
+  through the connection the kiosk already has. The hand-made shelf list is gone.
+- **A stage that fills the screen:** the shelf over the whole width, a bar at the bottom for Albums,
+  Playlists and Radio, with the player's name.
+- **The spines** are read from the top down: a symbol that tells the album's genre, the title, and
+  near the foot the artist over colors, one for each service the item is on.
+- **The letter index** in the bottom bar starts the row with the artists under that letter. Tapping
+  the letter again starts the row at its beginning. Letters without an item are dimmed.
+- **An album page.** Tap a spine and the item comes out in the middle: its cover, or its first
+  letter in the item's colors when there is no artwork, the artist, the year, the tracks and the
+  running time. A tap on a spine only opens the album; playback starts from play, the cover or a
+  track.
+- **Playing:** previous, play or pause, next, a progress bar to drag with the time on both sides,
+  the volume and mute. The play button pauses what plays, goes on with the album where it was
+  paused, and starts the album when the player plays something else or nothing.
+- **The track that plays** has moving bars, and a pause sign while it is paused. An album that
+  plays is not put back. Nor is one whose tracks the player still holds when Music Assistant
+  switches a paused player off after a while.
+- **Service and quality:** a badge on the band names the service and the best copy's quality, such
+  as Music Assistant · FLAC 24/96.
+- **Holding a track** offers *PLAY NEXT* and *ADD TO THE END*.
+- **Stop & shelve:** the SHELF pill stops what plays of the item and puts it back. Holding the pill
+  only puts it back.
+- **Shuffle** toggles Music Assistant's shuffle, and the tracks then stand in the order the queue
+  plays them.
+- **Back by itself:** an item that nobody touches while nothing of it plays goes back. The **Back
+  to the shelf after** setting sets the time, from 0 (stay out) to 300 seconds, 30 by default.
+- The **Album order** setting and the **Show readings** setting for bug reports.
+- The commands `refresh`, `tab`, `letter`, `open`, `close`, `stop`, `play`, `track`, `hold`,
+  `cancel`, `playnext`, `append`, `pause`, `previous`, `next`, `mute`, `volume`, `seek` and
+  `shuffle`, which a gesture or Home Assistant can run.
+- `tools/PlayHarness.java` drives the plugin without a device.
+
+### Changed
+
+- The plugin has code now, a small Java class, because a template alone cannot read a list from
+  Music Assistant.
+- The view uses the full-screen layout, so there is no header bar and no margin around the stage.
+- The view template is written by `tools/stage.py`, because the template language repeats a block
+  for every window of the shelf and every letter.
+
+### Planned
+
+- A search.
+- The audio quality on the spine itself.
+- Spine colors taken from the cover.
