@@ -175,8 +175,7 @@ void main() {
     final row = ((shelfStack['children'][1] as Map)['children'][1] as Map);
     final before = row['children'][0] as Map;
     final after = ((row['children'][3] as Map)['children'][0] as Map);
-    // The bar under the shelf is a row: the drawing of the index, then refresh and the player.
-    final index = (((main['children'][5] as Map)['child'] as Map)['children'][0] as Map);
+    final index = (main['children'][5] as Map)['child'] as Map;
 
     final problems = <String>{};
     // Both looks: the dark one and the light one. Album 7 is what the player plays, so its spine
@@ -192,9 +191,8 @@ void main() {
       final step = (opened.names['step'] as num).toDouble();
       await draw(tester, [(before, 2 * step - 3), (after, 788 - 2 * step + 3 - 6)], 280, 'neighbours-$look', out);
 
-      // As wide as the index is on an Echo Show 5, where refresh and the player take the rest.
       index['scope'] = closed;
-      await draw(tester, [(index, 650)], 44, 'index-$look', out);
+      await draw(tester, [(index, 768)], 44, 'index-$look', out);
 
       problems.addAll(closed.problems);
       problems.addAll(opened.problems);

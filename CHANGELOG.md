@@ -4,9 +4,19 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.5] - 2026-12-24
+## [0.4.6] - 2026-12-24
 
 Checked without a device so far.
+
+### Changed
+
+- **The rows stand at the left of the strip above the shelf again,** refresh beside them and the
+  player at its right. The bar under the shelf is only the letter index again.
+
+## [0.4.5] - 2026-12-24
+
+Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10, the latter as a card, in the dark
+look and in the light one.
 
 ### Changed
 

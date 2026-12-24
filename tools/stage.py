@@ -24,8 +24,8 @@ What Kiosk Satellite 2026.12.33 showed while this was built:
 - A box with "animate" opens from one width to the next. So the cover unfolds from the width of
   the spine it came out of.
 - The strip above the shelf is where Kiosk Satellite's label and Close button stand. In a plugin view
-  the rows stand in the middle of that strip, clear of both. Refresh and the player are in the bar
-  under the shelf, at the right of the letter index. On a card there is no such header.
+  the rows, refresh and the player fill the rest of it, clear of both. On a card there is no such
+  header, and none is kept clear.
 - A gradient takes a stroke too, and a list of values in it is not worked out: its stops that depend
   on the drawing are one expression. skin.dark says whether the kiosk's theme is dark.
 - The same template is a plugin view (assets/views) and a card for native dashboards
@@ -245,50 +245,45 @@ def player():
             'child': {'type': 'row', 'gap': e('compact ? 6 : 8'), 'align': 'center', 'children': [
                 {'type': 'box', 'width': 8, 'height': 8, 'radius': 999,
                  'fill': e('playing ? live : faint')},
-                {'type': 'text', 'text': e("hasPlayer ? upper(whoName) : 'NO PLAYER'"),
+                {'type': 'text', 'text': e("hasPlayer ? upper(name(who)) : 'NO PLAYER'"),
                  'size': e('compact ? 11 : 14'), 'spacing': 1, 'color': c('paper'), 'max_lines': 1},
             ]}}
 
 
 def top():
-    """The strip above the shelf holds the rows, in the middle of the screen. Kiosk Satellite's
-    label stands at the left of that strip and its Close button at the right. The rows are narrower
-    than the room between both on every screen, so they keep clear of them where they are. They sit
-    as the label does: a little under the middle of the strip."""
+    """The strip above the shelf: the rows at its left, refresh beside them, and the player at its
+    right. Kiosk Satellite's label stands at the left of that strip and its Close button at the
+    right, so this keeps clear of both. What is between sits as the label does: a little under the
+    middle of the strip."""
     return {'type': 'box', 'height': e('max(inset, compact ? 52 : 60)'),
-            'padding': e('chrome ? (compact ? [14, 0, 6, 0] : [16, 0, 8, 0])'
-                         ' : (compact ? [10, 0, 2, 0] : [12, 0, 4, 0])'),
-            'child': {'type': 'stack', 'align': 'center', 'children': [tabs()]}}
+            'padding': e('chrome ? (compact ? [14, 78, 6, 184] : [16, 84, 8, 196])'
+                         ' : (compact ? [10, 14, 2, 14] : [12, 16, 4, 16])'),
+            'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': e('compact ? 8 : 14'), 'children': [
+                tabs(), icon('mdi:refresh', e('compact ? 20 : 24'), c('muted'), link('refresh')),
+                {'type': 'spacer'}, player(),
+            ]}}
 
 
 def index():
-    """The bar under the shelf: the letter index over the width that is left, and at its right
-    refresh and the player. The index is one drawing with a letter's share for each. Tapping a
-    letter starts the row with the items under it. Tapping it again starts the row at its
-    beginning."""
-    share = 'box.w / 26'
-    return {'type': 'box', 'height': e('bar'), 'padding': [0, 10],
-            'child': {'type': 'row', 'align': 'center', 'gap': e('compact ? 2 : 8'), 'children': [
-                {'type': 'vector', 'flex': 1, 'ops': [
-                    {'type': 'repeat', 'items': list(ALPHABET), 'ops': [
-                        {'type': 'rect', 'x': e(f'floor(index * {share})'),
-                         'y': e('(box.h - (compact ? 28 : 36)) / 2'),
-                         'w': e(f'floor({share})'), 'h': e('compact ? 28 : 36'), 'r': 6, 'fill': ACCENT,
-                         'visible': e('letter == item')},
-                        {'type': 'text', 'x': e(f'(index + 0.5) * {share}'), 'y': e('box.h / 2'),
-                         'size': e('compact ? 13 : 15'), 'weight': e("letter == item ? 'bold' : 'medium'"),
-                         'align': 'center', 'baseline': 'middle',
-                         'fill': e('letter == item ? onAccent : muted'),
-                         'opacity': e('contains(letters, item) ? 1 : 0.3'), 'text': e('item')},
-                        {'type': 'hit', 'x': e(f'index * {share}'), 'y': 0, 'w': e(share), 'h': e('box.h'),
-                         'tap': link('open', e("tab + '/' + item"))},
-                    ]},
-                ]},
-                # A box around the symbol, so that there is more to tap than the symbol.
-                {'type': 'box', 'padding': e('compact ? 9 : 13'), 'tap': link('refresh'),
-                 'child': icon('mdi:refresh', e('compact ? 20 : 24'), c('muted'))},
-                player(),
-            ]}}
+    """The bar under the shelf: the letter index, one drawing over the whole width with a letter's
+    share for each. Tapping a letter starts the row with the items under it. Tapping it again
+    starts the row at its beginning."""
+    share = '(box.w - 20) / 26'
+    return {'type': 'box', 'height': e('bar'), 'padding': [0, 10], 'child': {'type': 'vector', 'ops': [
+        {'type': 'repeat', 'items': list(ALPHABET), 'ops': [
+            {'type': 'rect', 'x': e(f'10 + floor(index * {share})'),
+             'y': e('(box.h - (compact ? 28 : 36)) / 2'),
+             'w': e(f'floor({share})'), 'h': e('compact ? 28 : 36'), 'r': 6, 'fill': ACCENT,
+             'visible': e('letter == item')},
+            {'type': 'text', 'x': e(f'10 + (index + 0.5) * {share}'), 'y': e('box.h / 2'),
+             'size': e('compact ? 13 : 15'), 'weight': e("letter == item ? 'bold' : 'medium'"),
+             'align': 'center', 'baseline': 'middle',
+             'fill': e('letter == item ? onAccent : muted'),
+             'opacity': e('contains(letters, item) ? 1 : 0.3'), 'text': e('item')},
+            {'type': 'hit', 'x': e(f'10 + index * {share}'), 'y': 0, 'w': e(share), 'h': e('box.h'),
+             'tap': link('open', e("tab + '/' + item"))},
+        ]},
+    ]}}
 
 
 RODS = (('a', 4, 640), ('b', 9.5, 880), ('c', 15, 760))
@@ -503,8 +498,6 @@ def build():
             # The player comes from the plugin's settings. A card does not read those, so the plugin
             # publishes it with the library.
             'who': e("config.player ?? data.library.player ?? ''"),
-            # Its name is cut where the bar under the shelf is narrow.
-            'whoName': e("len(name(who)) > 14 ? slice(name(who), 0, 13) + '…' : name(who)"),
             'debug': e('config.debug == true || data.library.debug == true'),
             'bar': e('compact ? 44 : 60'),
             'spineW': e('compact ? 26 : 36'),
