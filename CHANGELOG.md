@@ -4,6 +4,30 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.7] - 2026-12-24
+
+Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10.
+
+### Added
+
+- **A library of any size stands on the shelf.** Until now the shelf held the first 200 items of each
+  kind and no more. The library is read a page at a time now, up to 5000 of a kind, and the shelf
+  shows it in pages: the last spine of a page, **More albums**, **More playlists** or **More stations**,
+  brings the next page, which begins with **Previous albums** and so on. The letter index reaches
+  through the whole library.
+- **The track list shows its tracks in pages.** An item with more tracks than one page holds, which
+  is 99, ends with **More tracks**; the next page begins with **Previous tracks**. Until now an item
+  with more than 100 tracks showed only the first hundred. With shuffle on, the pages stand in the
+  order the queue plays them, numbered as the queue goes.
+
+### Changed
+
+- A page turns by its last spine, not while scrolling: the template engine of Kiosk Satellite has no
+  event for the end of a scroll. A page that turned starts at its left, and a track list that turned
+  starts at its top.
+- Where a page and an item with many tracks are more than Kiosk Satellite takes for the data of a
+  plugin together, the page of the shelf stands shorter while the item is out.
+
 ## [0.4.6] - 2026-12-24
 
 Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10.

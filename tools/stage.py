@@ -8,6 +8,8 @@ python tools/stage.py
 
 What Kiosk Satellite 2026.12.33 showed while this was built:
 - Expressions in "position" have no effect. Blocks are placed with rows, columns and spacers.
+- Of + and ?:, + comes first, as in JavaScript: a + b ? x : y asks whether a + b is so. What is
+  added to a link goes in parentheses, as link() does.
 - A row, a column or a stack has no padding of its own, and a list of values does not hold
   expressions. What needs padding is a box around it, with its padding as one expression.
 - A "repeat" block draws at most 50 items. The repeat of a drawing takes 200, and a drawing has at
@@ -79,19 +81,21 @@ def c(name):
 
 def link(command, argument=None):
     """A dashboard link runs one of the plugin's commands: open, stop, close, pause, or press with a
-    button of the shelf. argument may be an expression."""
+    button of the shelf. argument may be an expression. It goes in parentheses: an expression is
+    added to the link, and + comes before ?: as in JavaScript, so without them a condition in it
+    would ask about the link's beginning, which is never empty."""
     if command in BUTTONS:
         if argument is None:
             argument = command
         elif argument.startswith('='):
-            argument = e("'" + command + "/' + " + argument[1:])
+            argument = e("'" + command + "/' + (" + argument[1:] + ")")
         else:
             argument = command + '/' + argument
         command = 'press'
     if argument is None:
         path = LINK + command
     elif argument.startswith('='):
-        path = e("'" + LINK + command + "/' + " + argument[1:])
+        path = e("'" + LINK + command + "/' + (" + argument[1:] + ")")
     else:
         path = LINK + command + '/' + argument
     return {'action': 'navigate', 'navigation_path': path}
@@ -141,14 +145,16 @@ def spine(origin):
     so the two texts are upright without a turning of their own. On the screen the group's (x, y)
     is (place - y, x)."""
     place = f'(index + {origin})'
-    lit = (f"(out && data.album.tab == tab && data.album.i == {place})"
-           " || item.name == attr(who, 'media_album_name')")
+    # A spine that is no item turns to the next page of the row, or to the one before.
+    turning = '(item.more == true || item.back == true)'
+    lit = (f"(!{turning} && ((out && data.album.tab == tab && data.album.i == {place})"
+           " || item.name == attr(who, 'media_album_name')))")
     # Two bars of services at most, so that 200 spines keep within the 2000 operations of a drawing.
     bar = '(spineW - 8) / min(len(item.sv ?? []), 2)'
     body = {'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'), 'r': 3}
     return [
         {'type': 'group', 'translate': e('[index * step, 0]'), 'rotate': 90, 'ops': [
-            {**body, 'type': 'rect', 'fill': e('item.bg')},
+            {**body, 'type': 'rect', 'fill': e(f'{turning} ? chip : item.bg')},
             # Light from the left, a shadow at the right edge: the spine looks round. A drawing's
             # gradient names where its colors stand, which a box's leaves out.
             # The item that is out, and the album that plays, wear the accent as a bar over the head
@@ -168,25 +174,27 @@ def spine(origin):
             # The title starts under the genre. The artist ends above the services.
             {'type': 'text', 'x': e('spineW * 1.3'), 'y': e('-spineW / 2'),
              'size': e('compact ? 11 : 14'), 'weight': 'semibold', 'align': 'start',
-             'baseline': 'middle', 'fill': e('item.fg'),
+             'baseline': 'middle', 'fill': e(f'{turning} ? ink : item.fg'),
              'text': label('name', (50, 12.6, 6, 17), (62, 15.4, 8, 32))},
             {'type': 'text', 'x': e('box.h - 16'), 'y': e('-spineW / 2'),
              'size': e('compact ? 8 : 10'), 'align': 'end', 'baseline': 'middle',
-             'fill': e('item.fg'), 'opacity': 0.8,
+             'fill': e(f'{turning} ? muted : item.fg'), 'opacity': 0.8,
              'text': label('sub', (50, 9.4, 8, 23), (62, 13.1, 10, 40))},
             # One bar for each service the item is on, at the foot.
             {'type': 'rect', 'x': e('box.h - 8'), 'y': e(f'-4 - {bar} + 1.5'), 'w': 4,
              'h': e(f'{bar} - 1.5'), 'r': 1, 'fill': e('item.sv[0]'), 'visible': e('len(item.sv ?? []) > 0')},
             {'type': 'rect', 'x': e('box.h - 8'), 'y': e(f'-4 - 2 * {bar} + 1.5'), 'w': 4,
              'h': e(f'{bar} - 1.5'), 'r': 1, 'fill': e('item.sv[1]'), 'visible': e('len(item.sv ?? []) > 1')},
-            # The whole spine opens the item, and says how tall the shelf is.
+            # The whole spine opens the item and says how tall the shelf is. A spine that turns asks
+            # for the next page of its row, or for the one before.
             {'type': 'hit', 'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'),
-             'tap': link('open', e(f"tab + '/' + {place} + '/' + floor(box.h)"))},
+             'tap': link('open', e(f"{turning} ? (item.more == true ? tab + '/more' : tab + '/back')"
+                                   f" : tab + '/' + {place} + '/' + floor(box.h)"))},
         ]},
-        # The genre.
+        # The genre, or the way the spine turns.
         {'type': 'icon', 'cx': e('index * step + spineW / 2'), 'cy': e('spineW * 0.62'),
-         'size': e('spineW * 0.5'), 'icon': e('item.gi'), 'fill': e('item.fg'), 'opacity': 0.85,
-         'visible': e('item.gi != ""')},
+         'size': e('spineW * 0.5'), 'icon': e('item.gi'), 'fill': e(f"{turning} ? '{ACCENT}' : item.fg"),
+         'opacity': 0.85, 'visible': e('item.gi != ""')},
     ]
 
 
@@ -317,36 +325,49 @@ def bars():
 
 
 def track():
-    """A line of the track list, with a line under it. The track that plays has moving bars, or a pause sign."""
+    """A line of the track list, with a line under it. The track that plays has moving bars, or a pause
+    sign. A line that is no track turns to the next page of the list, or to the one before."""
     size = e('compact ? 13.5 : 17')
+    press = "'" + LINK + "press/' + "
     return {'type': 'column', 'align': 'stretch',
-            'let': {'current': e('here && (item.uri == nowContent || item.title == nowTitle)')},
-            'tap': link('track', e('item.n')), 'hold': link('hold', e('item.n')),
+            'let': {'turning': e('item.more == true || item.back == true'),
+                    'current': e('here && !(item.more == true || item.back == true)'
+                                 ' && (item.uri == nowContent || item.title == nowTitle)')},
+            'tap': {'action': 'navigate',
+                    'navigation_path': e(press + "(item.more == true ? 'more' : item.back == true ? 'back'"
+                                               " : 'track/' + item.n)")},
+            'hold': {'action': 'navigate',
+                     'navigation_path': e(press + "(item.more == true || item.back == true ? 'cancel'"
+                                                " : 'hold/' + item.n)")},
             'children': [
                 # A box, because only a box keeps its content off the edges.
                 {'type': 'box', 'padding': e('compact ? [5, 8] : [6, 8]'),
                  'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': 6, 'children': [
-                     {'type': 'text', 'visible': e('!current'), 'width': 16, 'align': 'center',
-                      'text': e('numbered ? index + 1 : item.n'), 'size': size, 'color': c('faint')},
+                     {'type': 'text', 'visible': e('!current && !turning'), 'width': 16, 'align': 'center',
+                      'text': e('numbered ? item.ord : item.n'), 'size': size, 'color': c('faint')},
+                     # The way the line turns.
+                     {'type': 'icon', 'visible': e('turning'), 'size': size, 'color': ACCENT,
+                      'icon': e("item.more == true ? 'mdi:chevron-right' : 'mdi:chevron-left'")},
                      bars(),
                      {'type': 'box', 'visible': e('current && !playing'), 'width': 22, 'height': 16,
                       'align': 'center', 'child': icon('mdi:pause', e('compact ? 15 : 18'), ACCENT)},
                      {'type': 'text', 'flex': 1, 'text': e('item.title'), 'size': size, 'max_lines': 1,
                       'weight': e("current ? 'semibold' : 'medium'"),
-                      'color': e('current ? ink : paper')},
-                     {'type': 'text', 'width': 32, 'text': e('item.dur'), 'size': size, 'align': 'end',
-                      'color': c('faint')},
+                      'color': e('turning ? muted : current ? ink : paper')},
+                     {'type': 'text', 'visible': e('!turning'), 'width': 32, 'text': e('item.dur'), 'size': size,
+                      'align': 'end', 'color': c('faint')},
                  ]}},
                 {'type': 'box', 'height': 1, 'fill': c('line')},
             ]}
 
 
 def tracks():
-    """The tracks of the item that is out, in one scrolling column."""
+    """The tracks of the item that is out, a page of them in one scrolling column. Right after the page
+    turned, only the first lines stand: a list shorter than the screen sits at its top."""
     size = e('compact ? 13 : 15')
     return {'type': 'scroll', 'direction': 'vertical', 'flex': 1, 'gap': e('compact ? 2 : 8'), 'children': [
-        {'type': 'repeat', 'items': e('slice(shown, 0, 50)'), 'direction': 'column', 'template': track()},
-        {'type': 'repeat', 'items': e('slice(shown, 50, 100)'), 'direction': 'column', 'template': track()},
+        {'type': 'repeat', 'items': e('slice(lines, 0, 50)'), 'direction': 'column', 'template': track()},
+        {'type': 'repeat', 'items': e('slice(lines, 50, 100)'), 'direction': 'column', 'template': track()},
         {'type': 'text', 'visible': e('data.album.loading == true'), 'text': 'Loading the tracks...',
          'size': size, 'color': c('muted')},
         {'type': 'text', 'visible': e('data.album.trouble != null'), 'text': e('data.album.trouble'),
@@ -568,10 +589,12 @@ def build():
                       " == (" + who + "media_album_name') ?? ''))"
                       " || " + who + "media_playlist') == data.album.name"
                       " || " + who + "media_channel') == data.album.name)"),
-            # With shuffle on, the tracks stand in the order the queue plays them.
-            'numbered': e('shuffled && here && len(data.album.queue ?? []) > 0'),
-            'shown': e("numbered ? filter(map(data.album.queue ?? [], u => find(data.album.tracks ?? [], t => t.uri == u)), t => t != null)"
-                       " : (data.album.tracks ?? [])"),
+            # With shuffle on, the tracks stand in the order the queue plays them, which the plugin
+            # sends once more beside the order of the item.
+            'numbered': e('shuffled && here && len(data.album.qorder ?? []) > 0'),
+            'shown': e('numbered ? (data.album.qorder ?? []) : (data.album.tracks ?? [])'),
+            # Right after the page turned, the list stands short, so the scroll sits at its top.
+            'lines': e('slice(shown, 0, data.album.short == true ? 3 : 100)'),
             'secs': e(who + "media_position') ?? 0"),
             'total': e(who + "media_duration') ?? 0"),
             'part': e('total > 0 ? clamp(secs / total, 0, 1) : 0'),

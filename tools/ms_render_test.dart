@@ -59,8 +59,21 @@ Map<String, Object?> item(int i) => {
       'sv': i == 4 ? ['#5FD068', '#8CCBFF', '#B8B2AA'] : ['#8CCBFF'],
     };
 
-Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, String look = 'Dark'}) => {
-      'albums': [for (var i = 0; i < 30; i++) item(i)],
+/// The spine that is no item: the last of a page turns to the next, the first to the one before.
+Map<String, Object?> turning(bool more) => {
+      if (more) 'more': true else 'back': true,
+      'uri': more ? 'shelf://more' : 'shelf://back',
+      'name': more ? 'More albums' : 'Previous albums', 'sub': '',
+      'gi': more ? 'mdi:chevron-right' : 'mdi:chevron-left', 'sv': <Object?>[],
+    };
+
+/// The shelf's data. With pages, a spine that turns stands at each end of the row, as on every page but the first and the last.
+Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, String look = 'Dark', bool pages = false, int count = 30}) => {
+      'albums': [
+        if (pages) turning(false),
+        for (var i = 0; i < count; i++) item(i),
+        if (pages) turning(true),
+      ],
       'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
       'radios': <Object?>[],
       'tab': tab, 'letter': 'C', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
@@ -68,6 +81,8 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
       'player': 'media_player.kitchen', 'debug': false, 'look': look,
     };
 
+/// The item that is out. The lines that are no track stand where another page of the list is, and
+/// the tracks come once more in the order of the queue, as the plugin sends them.
 Map<String, Object?> album(int i) => {
       'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
@@ -75,9 +90,15 @@ Map<String, Object?> album(int i) => {
       'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, 'h': 272, 'opening': false, 'loading': false,
       'meta': '1999 · 12 tracks · 40 min',
       'tracks': [
-        for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'}
+        {'back': true, 'uri': 'shelf://back', 'title': 'Previous tracks', 'dur': ''},
+        for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'},
+        {'more': true, 'uri': 'shelf://more', 'title': 'More tracks', 'dur': ''},
       ],
-      'badge': 'Music Assistant', 'q': 'FLAC 24/96', 'queue': ['library://track/2', 'library://track/1'],
+      'badge': 'Music Assistant', 'q': 'FLAC 24/96',
+      'qorder': [
+        {'n': 2, 'ord': 1, 'title': 'Track 2', 'dur': '3:02', 'uri': 'library://track/2'},
+        {'n': 1, 'ord': 2, 'title': 'Track 1', 'dur': '3:01', 'uri': 'library://track/1'},
+      ],
     };
 
 /// The names the template works out at its root, as the view does, in their order.
@@ -186,6 +207,17 @@ void main() {
       final closed = rooted(root, {'library': library(look: look)});
       shelf['scope'] = closed;
       await draw(tester, [(shelf, 788)], 280, 'shelf-$look', out);
+
+      // A page with a spine that turns at each end: a short one, so both stand in the picture. Once
+      // from its start, where the spine that turns back stands, and once as the row starts past it.
+      final ends = rooted(root, {'library': library(look: look, pages: true, count: 3)});
+      shelf['scope'] = ends;
+      await draw(tester, [(shelf, 200)], 280, 'page-ends-$look', out);
+      final turned = rooted(root, {'library': library(look: look, pages: true, count: 3, start: 1)});
+      shelf['scope'] = turned;
+      await draw(tester, [(shelf, 200)], 280, 'page-turned-$look', out);
+      problems.addAll(ends.problems);
+      problems.addAll(turned.problems);
 
       final opened = rooted(root, {'library': library(look: look), 'album': album(7)});
       before['scope'] = opened;

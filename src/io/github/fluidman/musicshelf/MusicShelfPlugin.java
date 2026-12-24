@@ -46,12 +46,29 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static final String[] TRACK_COMMANDS = {
         "music/albums/album_tracks", "music/playlists/playlist_tracks", "music/radios/radio_tracks"
     };
-    /** How many of each kind the shelf holds. The view draws 50 spines per repeat, four of them. */
+    /**
+     * How many spines a page of the shelf holds at most, the ones that turn included, and how many
+     * of a kind are read from Music Assistant at once. The view draws 50 spines per repeat, four of
+     * them. A larger library stands on the pages behind it.
+     */
     private static final int MAX_ITEMS = 200;
     /** The host takes 64 KB for all keys of a plugin together. */
     private static final int MAX_CHARS = 48000;
-    /** Tracks shown for the item that is out. */
+    /** How many of a kind are read at most, however large the library is. */
+    private static final int MAX_LIBRARY = 5000;
+    /** Rows of the track list at once, the two that turn the page included. */
     private static final int MAX_TRACKS = 100;
+    /** How many tracks of an item are read at once, and kept at most, however long it is. */
+    private static final int TRACK_PAGE = 500;
+    private static final int MAX_ALL_TRACKS = 5000;
+    /**
+     * The two spines and the two lines that are no item: the last of a page turns to the next, the
+     * first to the one before. They stand as URIs where an item has its own, so the template knows them.
+     */
+    private static final String MORE = "shelf://more";
+    private static final String BACK = "shelf://back";
+    /** What the turning spines are called by kind: More albums, Previous stations. */
+    private static final String[] KIND_WORDS = {"albums", "playlists", "stations"};
     /** The library is read again when the view opens after this long. */
     private static final long FRESH_MS = 10 * 60 * 1000L;
     /** A scan adds many items in a row. The library is read again once no event came for this long. */
@@ -161,9 +178,19 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private String tab = "albums";
     /** Albums are read as summaries once the full records did not fit the answer. */
     private boolean slimAlbums;
-    /** The letter of the index that is on, and where the row starts because of it. */
+    /** The letter of the index that is on, and where the row starts in its page because of it. */
     private String letter = "";
     private int start;
+    /** Where the page of the row that shows begins in the whole list of its kind. */
+    private int from;
+    /**
+     * How many spines a page holds at most. A page stands shorter where the shelf and the item that
+     * is out together are more than the host takes for the data of a plugin.
+     */
+    private int room = MAX_ITEMS;
+    /** The rest of the library is still being read in pages behind the first page of each kind. */
+    private boolean fetching;
+    private int firstLeft;
     /** 0 right after a jump, while the shelf shows only its first few spines; 1 once the rest follows. */
     private int window = 1;
     /** Counts the jumps, so a row that was jumped again unfolds only once. */
@@ -190,6 +217,20 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private String last = "";
     /** The item that is out, or null. */
     private Map<String, Object> album;
+    /** The host holds the data of the item that is out. */
+    private boolean albumOut;
+    /** Every track of the item that is out, and where the page of its list begins. */
+    private final List<Map<String, Object>> allTracks = new ArrayList<>();
+    private int tfrom;
+    /** How long the tracks of the item that is out take together, and where its first tracks are on. */
+    private long trackSeconds;
+    private final List<Object> trackMappings = new ArrayList<>();
+    /** The queue of the player as it was read, to show the tracks of the page in the order it plays them. */
+    private final List<String> queueUris = new ArrayList<>();
+    /** The item that is out did not fit beside the shelf with its tracks twice, so the order of the queue is left out. */
+    private boolean queueDropped;
+    /** The track list shows only its first lines until the view has drawn them so. */
+    private ScheduledFuture<?> listing;
     /** The item that is out plays, or was started from here. It stays out, also once the player stops it. */
     private boolean played;
     /** Counts the items pulled out, so a late answer never lands on another one. */
@@ -288,8 +329,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * open alone puts an item that is out back, and shows the shelf. open/&lt;row&gt; shows that row.
      * open/&lt;row&gt;/&lt;letter&gt; starts the row with the items under that letter.
-     * open/&lt;row&gt;/&lt;place&gt;/&lt;height&gt; pulls out the item at that place, where the height is how
-     * tall the shelf is.
+     * open/&lt;row&gt;/more and open/&lt;row&gt;/back turn to the next page of the row, or to the one before.
+     * open/&lt;row&gt;/&lt;place&gt;/&lt;height&gt; pulls out the item at that place of the page that shows,
+     * where the height is how tall the shelf is. A row that does not show, as a gesture may name
+     * one, shows from its start first.
      */
     private void show(List<String> args) {
         if (args.isEmpty()) {
@@ -304,6 +347,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
             return;
         }
         String second = args.get(1);
+        if ("more".equals(second) || "back".equals(second)) {
+            turn(which, "more".equals(second));
+            return;
+        }
         boolean jumping = second.length() == 1 && Character.isLetter(second.charAt(0));
         // A jump toggles the letter that is on, so a row keeps the one it has.
         if (jumping && !which.equals(tab)) {
@@ -319,6 +366,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private void showRow(String which) {
         tab = which;
         letter = "";
+        from = 0;
         start = 0;
         shelve();
         unfold();
@@ -326,9 +374,27 @@ public final class MusicShelfPlugin implements KioskPlugin {
     }
 
     /**
+     * The next page of a row, or the one before. The page that comes begins with the spine that turns
+     * back, and ends with the one that turns forward where more items are.
+     */
+    private void turn(String which, boolean forward) {
+        tab = which;
+        letter = "";
+        List<Map<String, Object>> items = shelf.get(which);
+        int next = forward ? pageEnd(which, from) : before(which);
+        if (next == from || next >= items.size()) return;
+        from = next;
+        start = 0;
+        shelve();
+        publishAlbum();
+        unfold();
+    }
+
+    /**
      * press/&lt;button&gt; runs a button of the shelf: refresh, play, track/&lt;number&gt;, hold/&lt;number&gt;,
      * cancel, playnext/&lt;number&gt;, append/&lt;number&gt;, previous, next, mute, volume/&lt;percent&gt;,
-     * seek/&lt;seconds&gt; and shuffle. Each does what its name says.
+     * seek/&lt;seconds&gt;, shuffle, more and back. Each does what its name says; more and back turn
+     * the page of the track list.
      */
     private void press(List<String> args) {
         if (args.isEmpty()) return;
@@ -373,6 +439,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
             case "shuffle":
                 toggleShuffle();
                 break;
+            case "more":
+                turnTracks(true);
+                break;
+            case "back":
+                turnTracks(false);
+                break;
             default:
                 break;
         }
@@ -400,19 +472,30 @@ public final class MusicShelfPlugin implements KioskPlugin {
         unfolding = null;
         if (revealing != null) revealing.cancel(false);
         revealing = null;
+        if (listing != null) listing.cancel(false);
+        listing = null;
         if (queueRead != null) queueRead.cancel(false);
         queueRead = null;
+        // The host is gone, so nothing is published anymore from here on.
+        host = null;
         shelve();
         if (timer != null) timer.shutdownNow();
         timer = null;
-        host = null;
+        albumOut = false;
+        room = MAX_ITEMS;
         shown = false;
         cardShown = 0;
         listening = false;
         found = "";
         looking = false;
         loading = false;
+        fetching = false;
         callsLeft = 0;
+        firstLeft = 0;
+        from = 0;
+        tfrom = 0;
+        allTracks.clear();
+        queueUris.clear();
     }
 
     private void apply(Map<String, Object> settings) {
@@ -516,47 +599,71 @@ public final class MusicShelfPlugin implements KioskPlugin {
         settled = null;
     }
 
-    /** Reads the three kinds from Music Assistant. Nothing happens while an earlier read is still running. */
+    /**
+     * Reads the three kinds from Music Assistant, a page at a time. The shelf stands as soon as each
+     * kind has its first page; the rest of the library is read behind it. Nothing happens while an
+     * earlier read is still running.
+     */
     private void load() {
-        if (host == null || loading) return;
+        if (host == null || loading || fetching) return;
         loading = true;
+        fetching = true;
         loadError = null;
+        from = 0;
+        room = MAX_ITEMS;
         publishLibrary(true);
         callsLeft = KINDS.length;
-        for (int kind = 0; kind < KINDS.length; kind++) loadKind(kind);
-    }
-
-    private void loadKind(int kind) {
-        Map<String, Object> args = new LinkedHashMap<>();
-        args.put("limit", MAX_ITEMS);
-        args.put("offset", 0);
-        // An album's genre is only in its full record. A library too large for that comes as summaries.
-        if (kind == 0) args.put("summary", Boolean.valueOf(slimAlbums));
-        try {
-            host.maCall(COMMANDS[kind], args, (ok, data, error) -> collected(kind, ok, data, error));
-        } catch (RuntimeException failed) {
-            collected(kind, false, null, failed.toString());
+        firstLeft = KINDS.length;
+        for (int kind = 0; kind < KINDS.length; kind++) {
+            shelf.get(KINDS[kind]).clear();
+            loadKind(kind, 0);
         }
     }
 
-    private synchronized void collected(int kind, boolean ok, Object data, String error) {
+    private void loadKind(int kind, int offset) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("limit", Integer.valueOf(MAX_ITEMS));
+        args.put("offset", Integer.valueOf(offset));
+        // An album's genre is only in its full record. A library too large for that comes as summaries.
+        if (kind == 0) args.put("summary", Boolean.valueOf(slimAlbums));
+        try {
+            host.maCall(COMMANDS[kind], args, (ok, data, error) -> collected(kind, offset, ok, data, error));
+        } catch (RuntimeException failed) {
+            collected(kind, offset, false, null, failed.toString());
+        }
+    }
+
+    private synchronized void collected(int kind, int offset, boolean ok, Object data, String error) {
         if (host == null) return;
         if (ok) {
-            shelf.get(KINDS[kind]).clear();
-            shelf.get(KINDS[kind]).addAll(extract(kind, data));
+            int sent = list(data, "items").size();
+            shelf.get(KINDS[kind]).addAll(extract(kind, data, MAX_LIBRARY - offset));
+            // A full page says that more may come.
+            if (sent >= MAX_ITEMS && offset + sent < MAX_LIBRARY) {
+                loadKind(kind, offset + sent);
+                return;
+            }
         } else if (kind == 0 && !slimAlbums) {
             host.log("Music Shelf: the full albums did not load (" + error + "), reading summaries");
             slimAlbums = true;
-            callsLeft++;
-            loadKind(0);
+            shelf.get("albums").clear();
+            loadKind(0, 0);
+            return;
         } else if (kind == 0) {
             // Albums are what the shelf is for. The other kinds may simply not exist on a server.
             loadError = describe(error);
         } else {
             host.log("Music Shelf: " + KINDS[kind] + " not loaded: " + error);
         }
+        if (--firstLeft == 0) {
+            // Each kind has its first page: the shelf stands, while the rest is still being read.
+            loading = false;
+            sort();
+            keepLetter();
+            publishLibrary(false);
+        }
         if (--callsLeft > 0) return;
-        loading = false;
+        fetching = false;
         loadedAt = System.currentTimeMillis();
         sort();
         keepLetter();
@@ -636,19 +743,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
         return "";
     }
 
-    /** The answer of one library command: a list, or on older servers a map that holds it as "items". */
-    private List<Map<String, Object>> extract(int kind, Object data) {
+    /** The answer of one library command: a list, at most cap items, or on older servers a map that holds it as "items". */
+    private List<Map<String, Object>> extract(int kind, Object data, int cap) {
         List<?> items = list(data, "items");
-        if (kind == 0 && ADDED.equals(order)) {
-            List<Map<?, ?>> raw = new ArrayList<>();
-            for (Object item : items) if (item instanceof Map) raw.add((Map<?, ?>) item);
-            raw.sort((a, b) -> text(b.get("date_added")).compareTo(text(a.get("date_added"))));
-            items = raw;
-        }
         List<Map<String, Object>> out = new ArrayList<>();
-        int chars = 0;
         for (Object item : items) {
-            if (out.size() >= MAX_ITEMS || chars > MAX_CHARS) break;
+            if (out.size() >= cap) break;
             if (!(item instanceof Map)) continue;
             Map<?, ?> entry = (Map<?, ?>) item;
             String uri = text(entry.get("uri"));
@@ -685,8 +785,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
             spine.put("p", text(entry.get("provider")));
             spine.put("gi", genre.isEmpty() ? KIND_ICONS[kind] : genre);
             spine.put("sv", services(entry.get("provider_mappings")));
+            // When it was added, for the order by recently added, which puts the whole library in order.
+            String added = text(entry.get("date_added"));
+            if (!added.isEmpty()) spine.put("da", added);
+            // Under which letter of the index it stands, figured out once for the whole library.
+            spine.put("l", firstLetter(kind == 0 ? text(spine.get("sub")) : text(spine.get("name"))));
             out.add(spine);
-            chars += uri.length() + title.length() + names.length() + 300;
         }
         return out;
     }
@@ -859,7 +963,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** Alphabetical, the way the device's language sorts. The second line is the artist of an album. */
     private void sort() {
         Comparator<Map<String, Object>> byName = (a, b) -> collator.compare(text(a.get("name")), text(b.get("name")));
-        if (!ADDED.equals(order)) {
+        if (ADDED.equals(order)) {
+            // The pages came in the server's order: the whole library is put newest first here.
+            Collections.sort(shelf.get("albums"), (a, b) -> text(a.get("da")).compareTo(text(b.get("da"))));
+        } else {
             Comparator<Map<String, Object>> albums = "Name".equals(order) ? byName : (a, b) -> {
                 int byArtist = collator.compare(text(a.get("sub")), text(b.get("sub")));
                 return byArtist != 0 ? byArtist : byName.compare(a, b);
@@ -883,13 +990,15 @@ public final class MusicShelfPlugin implements KioskPlugin {
         unfold();
     }
 
-    /** After the library or the row changed: the letter that is on still names where the row starts. */
+    /** After the library or the row changed: the page still begins where the letter that is on has its first item. */
     private void keepLetter() {
-        start = firstWith(letter);
-        if (start < 0) {
-            letter = "";
-            start = 0;
-        }
+        List<Map<String, Object>> items = shelf.get(tab);
+        int place = firstWith(letter);
+        if (!letter.isEmpty() && place < 0) letter = "";
+        if (!letter.isEmpty()) from = place;
+        if (from >= items.size()) from = 0;
+        // A spine that turns back stands before every page but the first: the row begins past it.
+        start = !letter.isEmpty() && from > 0 ? 1 : 0;
     }
 
     /** The row starts over at its left: its first few spines, then the rest a moment later. */
@@ -927,7 +1036,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (with.isEmpty()) return 0;
         List<Map<String, Object>> items = shelf.get(tab);
         for (int place = 0; place < items.size(); place++) {
-            if (with.equals(firstLetter(key(items.get(place))))) return place;
+            if (with.equals(text(items.get(place).get("l")))) return place;
         }
         return -1;
     }
@@ -936,16 +1045,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private String letters() {
         StringBuilder out = new StringBuilder();
         for (Map<String, Object> item : shelf.get(tab)) {
-            String found = firstLetter(key(item));
+            String found = text(item.get("l"));
             if (!found.isEmpty() && out.indexOf(found) < 0) out.append(found);
         }
         return out.toString();
-    }
-
-    /** What an item is found by: the artist of an album, else its name. */
-    private String key(Map<String, Object> item) {
-        String by = "albums".equals(tab) ? text(item.get("sub")) : "";
-        return by.isEmpty() ? text(item.get("name")) : by;
     }
 
     /** The letter an item is under, as the index writes it. Empty for anything but A to Z. */
@@ -963,13 +1066,19 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private void pullOut(List<String> args) {
         if (args.size() < 2) return;
         String row = kind(args.get(0));
-        int place = (int) whole(args.get(1));
+        if (!row.equals(tab)) {
+            // A gesture may name another row than the shelf shows. That row shows from its start.
+            showRow(row);
+        }
         List<Map<String, Object>> items = shelf.get(row);
-        if (place < 0 || place >= items.size()) return;
+        // The place is where the spine stands in the page that shows, where a spine that turns back may be first.
+        int place = (int) whole(args.get(1));
+        int real = from + place - (from > 0 ? 1 : 0);
+        if (!row.equals(tab) || place < 0 || real < from || real >= items.size()) return;
         shelve();
         Map<String, Object> out = new LinkedHashMap<>();
         for (String key : new String[] {"uri", "name", "sub", "img", "bg", "fg", "ac", "id", "p", "year", "sv"}) {
-            if (items.get(place).containsKey(key)) out.put(key, items.get(place).get(key));
+            if (items.get(real).containsKey(key)) out.put(key, items.get(real).get(key));
         }
         out.put("tab", row);
         out.put("i", Integer.valueOf(place));
@@ -996,60 +1105,172 @@ public final class MusicShelfPlugin implements KioskPlugin {
         revealing = timer.schedule(() -> unfolded(ticket, tries + 1), RETRY_MS, TimeUnit.MILLISECONDS);
     }
 
+    /** The tracks of the item that is out, a page at a time. The list stands with the first page. */
     private void readTracks(Map<String, Object> out, int ticket) {
+        trackSeconds = 0;
+        trackMappings.clear();
+        readTracks(out, ticket, 0, true);
+    }
+
+    private void readTracks(Map<String, Object> out, int ticket, int offset, boolean first) {
         int row = Arrays.asList(KINDS).indexOf(out.get("tab"));
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("item_id", text(out.get("id")));
         args.put("provider_instance_id_or_domain", text(out.get("p")).isEmpty() ? "library" : text(out.get("p")));
-        args.put("limit", MAX_TRACKS);
+        // Albums and playlists are asked for by limit and offset. A radio station names its tracks whole.
+        if (row != 2) {
+            args.put("limit", Integer.valueOf(TRACK_PAGE));
+            if (offset > 0) args.put("offset", Integer.valueOf(offset));
+        }
         try {
-            host.maCall(TRACK_COMMANDS[row], args, (ok, data, error) -> tracks(ok, data, error, ticket));
+            host.maCall(TRACK_COMMANDS[row], args, (ok, data, error) -> tracks(ok, data, error, ticket, offset, first));
         } catch (RuntimeException failed) {
-            tracks(false, null, failed.toString(), ticket);
+            tracks(false, null, failed.toString(), ticket, offset, first);
         }
     }
 
-    private synchronized void tracks(boolean ok, Object data, String error, int ticket) {
+    private synchronized void tracks(boolean ok, Object data, String error, int ticket, int offset, boolean first) {
         if (host == null || album == null || ticket != opened) return;
         if (!ok) {
+            if (!first) {
+                // The list shows the pages that came.
+                host.log("Music Shelf: the rest of the tracks did not load (" + error + ")");
+                return;
+            }
             album.put("loading", Boolean.FALSE);
             album.put("trouble", describe(error));
             publishAlbum();
             return;
         }
-        List<Map<String, Object>> tracks = new ArrayList<>();
-        List<Object> mappings = new ArrayList<>();
-        long seconds = 0;
-        for (Object entry : list(data, "tracks")) {
-            if (!(entry instanceof Map) || tracks.size() >= MAX_TRACKS) continue;
+        List<?> sent = list(data, "tracks");
+        if (first) allTracks.clear();
+        for (Object entry : sent) {
+            if (!(entry instanceof Map) || allTracks.size() >= MAX_ALL_TRACKS) continue;
             Map<?, ?> track = (Map<?, ?>) entry;
             String title = text(track.get("name"));
             if (title.isEmpty()) continue;
             long length = whole(track.get("duration"));
-            seconds += length;
+            trackSeconds += length;
             Map<String, Object> line = new LinkedHashMap<>();
-            line.put("n", Integer.valueOf(tracks.size() + 1));
+            line.put("n", Integer.valueOf(allTracks.size() + 1));
             line.put("title", clip(title, 120));
             line.put("dur", clock(length));
             line.put("uri", text(track.get("uri")));
-            tracks.add(line);
-            if (track.get("provider_mappings") instanceof List) {
-                mappings.addAll((List<?>) track.get("provider_mappings"));
+            allTracks.add(line);
+            // Which services the item is on, and its best copy, are named by its tracks. The first tracks say enough.
+            if (first && track.get("provider_mappings") instanceof List) {
+                for (Object mapping : (List<?>) track.get("provider_mappings")) {
+                    if (trackMappings.size() < TRACK_PAGE) trackMappings.add(mapping);
+                }
             }
         }
         StringBuilder meta = new StringBuilder();
         if (album.get("year") instanceof Number) meta.append(((Number) album.get("year")).intValue()).append(" \u00b7 ");
-        meta.append(tracks.size()).append(tracks.size() == 1 ? " track" : " tracks");
-        if (seconds > 0) meta.append(" \u00b7 ").append(Math.round(seconds / 60.0)).append(" min");
+        meta.append(allTracks.size()).append(allTracks.size() == 1 ? " track" : " tracks");
+        if (trackSeconds > 0) meta.append(" \u00b7 ").append(Math.round(trackSeconds / 60.0)).append(" min");
         album.put("meta", meta.toString());
-        album.put("tracks", tracks);
-        // Which services the item is on, and its best copy, are named by its tracks.
-        String[] sources = sources(mappings);
+        String[] sources = sources(trackMappings);
         album.put("badge", sources[0]);
         album.put("q", sources[1]);
-        if (!mappings.isEmpty()) album.put("sv", services(mappings));
+        if (!trackMappings.isEmpty()) album.put("sv", services(trackMappings));
         album.put("loading", Boolean.FALSE);
-        publishAlbum();
+        // Every track is kept; the list shows them a page at a time.
+        if (first) {
+            tfrom = 0;
+            queueUris.clear();
+            album.remove("qorder");
+        }
+        album.remove("short");
+        listed(ticket, 0);
+        // A full page says that more may come.
+        if (sent.size() >= TRACK_PAGE && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
+    }
+
+    /**
+     * The page of the track list that shows: in the order of the item and, where the queue is known,
+     * once more in the order the player plays it. The view shows the latter with shuffle on.
+     */
+    private boolean publishTracks() {
+        if (album == null) return true;
+        album.put("tracks", lines(allTracks));
+        album.remove("qorder");
+        List<Map<String, Object>> order = queueDropped ? Collections.<Map<String, Object>>emptyList() : queueOrder();
+        if (!order.isEmpty()) album.put("qorder", lines(order));
+        return publishAlbum();
+    }
+
+    /** A page of tracks: those from tfrom on, with a line that turns at each end where another page is. */
+    private List<Map<String, Object>> lines(List<Map<String, Object>> all) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        // The order of the queue may hold fewer tracks than the item, so its last page begins further back.
+        int begin = Math.min(tfrom, Math.max(0, all.size() - 1));
+        int capacity = MAX_TRACKS - (begin > 0 ? 1 : 0);
+        boolean more = begin + capacity < all.size();
+        int end = Math.min(all.size(), begin + capacity - (more ? 1 : 0));
+        if (begin > 0) out.add(line(false));
+        out.addAll(all.subList(begin, end));
+        if (more) out.add(line(true));
+        return out;
+    }
+
+    /** The line that is no track: the last of a page turns to the next, the first to the one before. */
+    private static Map<String, Object> line(boolean more) {
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put(more ? "more" : "back", Boolean.TRUE);
+        line.put("uri", more ? MORE : BACK);
+        line.put("title", more ? "More tracks" : "Previous tracks");
+        line.put("dur", "");
+        return line;
+    }
+
+    /** The item's tracks in the order the player's queue plays them, each with its place in that order as ord. */
+    private List<Map<String, Object>> queueOrder() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (queueUris.isEmpty()) return out;
+        Map<String, Map<String, Object>> byUri = new HashMap<>();
+        for (Map<String, Object> track : allTracks) byUri.put(text(track.get("uri")), track);
+        for (String uri : queueUris) {
+            Map<String, Object> track = byUri.get(uri);
+            if (track == null) continue;
+            Map<String, Object> line = new LinkedHashMap<>(track);
+            line.put("ord", Integer.valueOf(out.size() + 1));
+            out.add(line);
+        }
+        return out;
+    }
+
+    /** press/more and press/back: the next page of the track list, or the one before. Its scroll starts over. */
+    private synchronized void turnTracks(boolean forward) {
+        if (host == null || album == null || allTracks.isEmpty()) return;
+        int next = forward ? tfrom + MAX_TRACKS - 1 : Math.max(0, tfrom - (MAX_TRACKS - 1));
+        if (next == tfrom || next >= allTracks.size()) return;
+        armClose();
+        tfrom = next;
+        // A list shorter than the screen starts at its top, so the new page stands short first.
+        album.put("short", Boolean.TRUE);
+        if (listing != null) listing.cancel(false);
+        shortPage(opened, 0);
+    }
+
+    /** The view has drawn the short list: the rest of the page follows, from its top. */
+    private synchronized void listed(int ticket, int tries) {
+        listing = null;
+        if (ticket != opened || host == null || album == null) return;
+        album.remove("short");
+        if (publishTracks() || tries >= RETRIES) return;
+        // Kiosk Satellite took too many changes this second. The rest of the page follows a moment later.
+        listing = timer.schedule(() -> listed(ticket, tries + 1), RETRY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void shortPage(int ticket, int tries) {
+        if (ticket != opened || host == null || album == null) return;
+        if (publishTracks() || tries >= RETRIES) {
+            // The view has drawn the short list: the rest of the page follows.
+            listing = timer.schedule(() -> listed(ticket, 0), UNFOLD_MS, TimeUnit.MILLISECONDS);
+            return;
+        }
+        // Kiosk Satellite took too many changes this second. The short list follows a moment later.
+        listing = timer.schedule(() -> shortPage(ticket, tries + 1), RETRY_MS, TimeUnit.MILLISECONDS);
     }
 
     /** ks://plugin/music-shelf/track/&lt;number&gt;: the item that is out plays from that track. */
@@ -1198,7 +1419,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             if (queue.isEmpty() || host == null) return;
             Map<String, Object> args = new LinkedHashMap<>();
             args.put("queue_id", queue);
-            args.put("limit", 300);
+            args.put("limit", Integer.valueOf(MAX_ALL_TRACKS));
             host.maCall("player_queues/items", args, (done, result, failure) -> queued(done, result, ticket));
         });
     }
@@ -1209,8 +1430,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
         for (Object entry : list(result, "items")) {
             if (entry instanceof Map) uris.add(text(((Map<?, ?>) entry).get("uri")));
         }
-        album.put("queue", uris);
-        publishAlbum();
+        queueUris.clear();
+        queueUris.addAll(uris);
+        publishTracks();
     }
 
     private static String stateOf(Object data) {
@@ -1293,25 +1515,37 @@ public final class MusicShelfPlugin implements KioskPlugin {
         publishAlbum();
     }
 
-    /** The URI of a track of the item that is out by its number in the list, or empty. */
+    /** The URI of a track of the item that is out by its number in the whole list, or empty. */
     private String trackUri(String number) {
         if (album == null) return "";
-        Object lines = album.get("tracks");
-        int which = (int) whole(number);
-        return lines instanceof List && which >= 1 && which <= ((List<?>) lines).size()
-            && ((List<?>) lines).get(which - 1) instanceof Map
-            ? text(((Map<?, ?>) ((List<?>) lines).get(which - 1)).get("uri")) : "";
+        long which = whole(number);
+        for (Map<String, Object> line : allTracks) {
+            if (whole(line.get("n")) == which) return text(line.get("uri"));
+        }
+        return "";
     }
 
-    /** Puts the item back. */
+    /** Puts the item back. The page of the shelf gets its full width again. */
     private void shelve() {
         opened++;
+        boolean wider = album != null && room < MAX_ITEMS;
         album = null;
         played = false;
         if (closesAt != null) closesAt.cancel(false);
         closesAt = null;
         if (revealing != null) revealing.cancel(false);
         revealing = null;
+        if (listing != null) listing.cancel(false);
+        listing = null;
+        allTracks.clear();
+        queueUris.clear();
+        queueDropped = false;
+        tfrom = 0;
+        if (!wider) return;
+        room = MAX_ITEMS;
+        // What was out goes first: then the page has all the room the host takes.
+        publishAlbum();
+        publishLibrary(loading);
     }
 
     /** The item goes back by itself once nobody touched it for a while. */
@@ -1357,11 +1591,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** The shelf as the view reads it. False when Kiosk Satellite took too many changes this second. */
     private boolean publishLibrary(boolean busy) {
         if (host == null) return true;
-        Map<String, List<Map<String, Object>>> lists = shelf;
         boolean taken = false;
         while (!taken) {
             Map<String, Object> data = new LinkedHashMap<>();
-            for (String kind : KINDS) data.put(kind, new ArrayList<>(lists.get(kind)));
+            // Only the page of the row that shows goes out: the host takes 64 KB for everything together.
+            for (String kind : KINDS) {
+                data.put(kind, kind.equals(tab) ? page(tab) : new ArrayList<Map<String, Object>>());
+            }
             data.put("tab", tab);
             data.put("letter", letter);
             data.put("start", Integer.valueOf(start));
@@ -1379,17 +1615,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
                 host.publishCardData(LIBRARY, data);
                 taken = true;
             } catch (IllegalArgumentException tooLarge) {
-                // A huge library: keep the first half of each kind and try again.
-                if (lists.get("albums").size() <= 1 && lists.get("playlists").size() <= 1) {
+                // A page too large for the host: half of it, and try again.
+                if (room <= keeps()) {
                     host.log("Music Shelf: the library is too large to show: " + tooLarge.getMessage());
                     break;
                 }
-                Map<String, List<Map<String, Object>>> half = new LinkedHashMap<>();
-                for (String kind : KINDS) {
-                    List<Map<String, Object>> list = lists.get(kind);
-                    half.put(kind, new ArrayList<>(list.subList(0, list.size() / 2)));
-                }
-                lists = half;
+                room = Math.max(keeps(), room / 2);
             } catch (RuntimeException refused) {
                 host.log("Music Shelf: the shelf could not be updated: " + refused);
                 break;
@@ -1407,20 +1638,120 @@ public final class MusicShelfPlugin implements KioskPlugin {
         return true;
     }
 
-    /** The item that is out as the view reads it, or that there is none. False when Kiosk Satellite took too many changes this second. */
+    /**
+     * The page of a kind that begins at from: as many of its items as fit, with a spine at each end
+     * where another page is. A copy of each item goes out, without what only the plugin keeps.
+     */
+    private List<Map<String, Object>> page(String kind) {
+        List<Map<String, Object>> full = shelf.get(kind);
+        if (from >= full.size()) from = 0;
+        int end = pageEnd(kind, from);
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (from > 0) out.add(turning(kind, false));
+        for (int place = from; place < end; place++) {
+            Map<String, Object> item = new LinkedHashMap<>(full.get(place));
+            item.remove("da");
+            item.remove("l");
+            out.add(item);
+        }
+        if (end < full.size()) out.add(turning(kind, true));
+        return out;
+    }
+
+    /**
+     * Where the page of a kind that begins there ends: as many of its items as fit, and one less
+     * where its last spine turns forward to the rest. The spines that turn count as spines: a page
+     * holds 200 of them.
+     */
+    private int pageEnd(String kind, int begin) {
+        List<Map<String, Object>> full = shelf.get(kind);
+        int rows = Math.min(room, MAX_ITEMS - (begin > 0 ? 1 : 0));
+        int count = Math.max(1, Math.min(rows, fits(kind, begin)));
+        if (begin + count < full.size() && count == rows && count > 1) count--;
+        return Math.min(full.size(), begin + count);
+    }
+
+    /**
+     * Where the page before the one that begins at from begins: the one that ends where that one
+     * begins, as far back as a page reaches.
+     */
+    private int before(String kind) {
+        int begin = Math.max(0, from - (MAX_ITEMS - 1));
+        while (begin < from && pageEnd(kind, begin) < from) begin++;
+        return begin;
+    }
+
+    /** How many spines a page keeps at least: those up to the item that is out, which stays on its page. */
+    private int keeps() {
+        return album != null && album.get("i") instanceof Number ? ((Number) album.get("i")).intValue() + 1 : 1;
+    }
+
+    /** How many items of a kind fit on the page that begins there: a page, or what the host takes. */
+    private int fits(String kind, int begin) {
+        List<Map<String, Object>> full = shelf.get(kind);
+        int end = begin, chars = 0;
+        while (end < full.size() && end - begin < MAX_ITEMS) {
+            chars += text(full.get(end).get("uri")).length() + text(full.get(end).get("name")).length()
+                + text(full.get(end).get("sub")).length() + 300;
+            if (chars > MAX_CHARS && end > begin) break;
+            end++;
+        }
+        return Math.max(1, end - begin);
+    }
+
+    /** The spine that is no item: the last of a page turns to the next, the first to the one before. */
+    private static Map<String, Object> turning(String kind, boolean more) {
+        Map<String, Object> spine = new LinkedHashMap<>();
+        spine.put(more ? "more" : "back", Boolean.TRUE);
+        spine.put("uri", more ? MORE : BACK);
+        spine.put("name", (more ? "More " : "Previous ") + KIND_WORDS[Arrays.asList(KINDS).indexOf(kind)]);
+        spine.put("sub", "");
+        spine.put("gi", more ? "mdi:chevron-right" : "mdi:chevron-left");
+        spine.put("sv", new ArrayList<String>());
+        return spine;
+    }
+
+    /**
+     * The item that is out as the view reads it, or that there is none. False when Kiosk Satellite
+     * took too many changes this second, or when the item does not fit beside the shelf however short that stands.
+     */
     private boolean publishAlbum() {
         if (host == null) return true;
-        try {
-            if (album == null) {
-                host.removeCardData(ALBUM);
-            } else {
-                host.publishCardData(ALBUM, new LinkedHashMap<>(album));
+        for (int tries = 0; ; tries++) {
+            try {
+                if (album == null) {
+                    // Putting back what is not out is no change, which the host need not count.
+                    if (albumOut) host.removeCardData(ALBUM);
+                } else {
+                    host.publishCardData(ALBUM, new LinkedHashMap<>(album));
+                }
+                albumOut = album != null;
+                return true;
+            } catch (IllegalArgumentException tooLarge) {
+                if (tries >= RETRIES || !giveWay()) {
+                    host.log("Music Shelf: the item does not fit beside the shelf: " + tooLarge.getMessage());
+                    return false;
+                }
+            } catch (RuntimeException refused) {
+                host.log("Music Shelf: the album could not be updated: " + refused);
+                return false;
             }
-            return true;
-        } catch (RuntimeException refused) {
-            host.log("Music Shelf: the album could not be updated: " + refused);
-            return false;
         }
+    }
+
+    /**
+     * The shelf gives way to the item that is out, which is more than the host takes beside it: half
+     * of its page, and where that is not enough the order of the queue. False when nothing is left to give.
+     */
+    private boolean giveWay() {
+        if (room > keeps()) {
+            room = Math.max(keeps(), room / 2);
+            return publishLibrary(loading);
+        }
+        if (album == null || queueDropped) return false;
+        queueDropped = true;
+        album.remove("qorder");
+        return true;
     }
 
     private static String describe(String error) {
