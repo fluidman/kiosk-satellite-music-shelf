@@ -50,7 +50,8 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   ends of that strip, the rows are in the middle of the screen, and refresh and the player stand at
   the right of the bar under the shelf. On a dashboard card, which has neither, the rows are at the
   left, refresh beside them and the player at the right, and the bar under the shelf is the letter
-  index alone. The shelf holds up to 200 items of each kind.
+  index alone. A library of any size stands on pages: the last spine of a page, **More albums**, brings
+  the next page, which begins with **Previous albums**. The letter index reaches through the whole library.
 
   <img src="docs/shelf.png" alt="The playlists of a library as spines on the shelf, on an Echo Show 5" width="788">
 - **A spine** is read from the top down: a small symbol that tells the item's genre at its head, its
@@ -61,7 +62,7 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   itself, so an album takes the genre of its artist; an album by someone without a genre has the album
   symbol.
 - **The letter index** under the shelf starts the row with the items under that letter. Tap the letter
-  again and the row starts at its beginning. Letters without an item are dimmed.
+  again and the row starts at the beginning of its page. Letters without an item are dimmed.
 - **Dark or light.** The shelf stands in a dark room or in daylight, as you choose, or as the kiosk
   shows. The spines and the item that is out keep their own colors in both.
 - **An item comes out where its spine stood,** as on a shelf of records. Up to two spines stay before
@@ -69,7 +70,9 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   band stand previous, play and next in the middle, and under them the volume between its mute and
   shuffle. The band takes what the controls need and the cover the rest, so the volume is never cut
   off, whatever the screen. Beside it are the artist, the year, a progress bar to drag with the time
-  on both sides, and the tracks with their lengths. The spines after it take a little more of the
+  on both sides, and the tracks with their lengths. An item with many tracks shows them a page at a
+  time: **More tracks** at the end of a page turns to the next, which begins with **Previous tracks**.
+  The spines after it take a little more of the
   width than the tracks, in a row that does not scroll; what does not fit of it leaves the screen.
   A tap on the spine only opens the item. Playback starts from play, from the cover or from a track.
 - **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
@@ -213,24 +216,31 @@ a gesture or Home Assistant can run them.
 - `ks://plugin/music-shelf/open` shows the shelf, and puts an item that is out back.
 - `ks://plugin/music-shelf/open/<row>` shows a row: `albums`, `playlists` or `radios`.
 - `ks://plugin/music-shelf/open/<row>/<letter>` starts the row with the items under that letter.
-- `ks://plugin/music-shelf/open/<row>/<place>/<height>` pulls out the item at that place. The height
-  says how tall the shelf is, which the spine's tap passes on so the cover is made as wide; without it
-  the view takes a guess.
+- `ks://plugin/music-shelf/open/<row>/more` turns to the next page of the row, and
+  `ks://plugin/music-shelf/open/<row>/back` to the one before.
+- `ks://plugin/music-shelf/open/<row>/<place>/<height>` pulls out the item at that place of the page
+  that shows, where the first place is the spine that turns back on every page but the first. The
+  height says how tall the shelf is, which the spine's tap passes on so the cover is made as wide;
+  without it the view takes a guess. A row that does not show is shown from its start first.
 - `ks://plugin/music-shelf/close` puts an item back, and the music goes on.
 - `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
 - `ks://plugin/music-shelf/pause` pauses, or goes on.
 - `ks://plugin/music-shelf/press/<button>` runs a button of the shelf: `refresh`, `play`,
   `track/<number>`, `hold/<number>`, `cancel`, `playnext/<number>`, `append/<number>`, `previous`,
-  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>` and `shuffle`.
+  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, and `more` and `back`, which turn
+  the page of the track list.
 
 ## How it is built
 
 The plugin is small: one Java class, one Python script and the JSON template it writes.
 
-- `MusicShelfPlugin` reads the library with Music Assistant's `music/*/library_items` commands, the
-  artists when few albums name a genre, and the tracks of the item that is out. It publishes both as
-  card data. It starts an album at one track and adds tracks with `player_queues/play_media`, and it
-  reads the queue for the shuffled order.
+- `MusicShelfPlugin` reads the library with Music Assistant's `music/*/library_items` commands, a page
+  of 200 at a time and up to 5000 of a kind, the artists when few albums name a genre, and the tracks
+  of the item that is out, 500 at a time. It publishes one page of the shelf and one of the track
+  list as card data, which the host takes 64 KB of for everything together, and the whole library
+  stays in the plugin.
+  It starts an album at one track and adds tracks with `player_queues/play_media`, and it reads the
+  queue for the shuffled order.
 - Every control of the view is a dashboard link to one of the plugin's commands. So the plugin knows
   when the item was last touched, and it puts it back when nobody touched it for a while.
 - `tools/stage.py` writes the stage, with the template blocks of Kiosk Satellite, to
@@ -251,7 +261,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 69 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 112 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 python tools/badge.py    # docs/badge-release.svg, after the version was bumped
 ```
@@ -272,10 +282,16 @@ commands in `docs/music-assistant.md`.
 Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this template works around:
 
 - Expressions in `position` have no effect. A block is placed with rows, columns and spacers instead.
+- Of `+` and `?:`, `+` comes first, as in JavaScript: `a + b ? x : y` asks whether `a + b` is so. What
+  is added to a link goes in parentheses.
 - A row, a column and a stack have no padding, and a list of values does not hold expressions. What
   needs padding is a box around it, with its padding as one expression.
 - A `repeat` block draws at most 50 items. The repeat of a drawing takes 200, and a drawing has at most
-  2000 operations: so the shelf is one drawing, at nine operations a spine.
+  2000 operations: so the shelf is one drawing, at nine operations a spine, and a page holds 200
+  spines. The track list is two repeats of 50, so its page holds 100 lines.
+- A scroll tells nothing about where it stands and fires no event when it reaches its end. So nothing
+  is loaded while scrolling: the last spine of a page asks for the next page, and the last line of the
+  track list for the next tracks.
 - A gradient of a drawing names where its colors stand (`stops`). With more than two colors and no
   `stops`, it draws nothing. A box's gradient leaves them out. A list of values in a gradient is not
   worked out, so its stops that depend on the drawing are one expression.
@@ -283,12 +299,15 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
   itself, clear but for its first few pixels.
 - A scroll keeps its position while the template is redrawn, and starts over when it is hidden and shown
   again. Only content narrower than the screen brings it back to its start. So after a jump the plugin
-  shows four spines first and the rest of the row a moment later, and the shelf stays under the item
-  that is out instead of being hidden.
+  shows four spines first and the rest of the row a moment later, the shelf stays under the item that
+  is out instead of being hidden, and after a page of the track list turned the plugin shows three
+  lines first and the rest a moment later, so the new page starts at its top.
 - A row wider than its space is cut at its own edge, without a word in a release build. So the spines
   after the item that is out leave the screen.
-- A plugin may change its data ten times a second. The plugin publishes only what changed, and tries a
-  step again when Kiosk Satellite refused it for that reason.
+- A plugin may change its data ten times a second, and the host takes 64 KB for all of it together.
+  The plugin publishes only what changed, and tries a step again when Kiosk Satellite refused it for
+  the first reason. Where a page and an item with many tracks are more than the host takes together,
+  the page stands shorter while the item is out, which does not show: the item covers the shelf.
 - A plugin cannot read the Music Assistant address the kiosk holds. The plugin reads it off the
   player's entity in Home Assistant instead, and asks for it only when that does not work.
 - Every command a plugin declares is listed under **Actions** on its page in the Plugin Manager, and

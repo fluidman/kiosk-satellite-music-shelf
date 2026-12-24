@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 import io.github.fluidman.musicshelf.MusicShelfPlugin;
@@ -23,6 +25,8 @@ import me.jxl.kiosk.plugins.PluginHost;
 public final class PlayHarness {
     private static int checks;
     private static int failed;
+    private static Fake host;
+    private static MusicShelfPlugin plugin;
 
     private PlayHarness() {}
 
@@ -54,9 +58,115 @@ public final class PlayHarness {
         }
     }
 
-    /** What the plugin is given: a library of 120 albums and 46 playlists, a player and a queue. */
+    /** As the view asks: ks://plugin/music-shelf/&lt;command&gt;/&lt;args&gt;. */
+    private static void ask(String command, Object... args) {
+        plugin.execute(command, map("args", Arrays.asList(args)));
+    }
+
+    private static Map<String, Object> library() {
+        return host.cards.get("library");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> row(String kind) {
+        return (List<Object>) library().get(kind);
+    }
+
+    private static Map<String, Object> album() {
+        return host.cards.get("album");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> item(List<?> page, int at) {
+        return (Map<String, Object>) page.get(at);
+    }
+
+    private static boolean turns(Map<String, Object> spine) {
+        return Boolean.TRUE.equals(spine.get("more")) || Boolean.TRUE.equals(spine.get("back"));
+    }
+
+    /** What a page shows besides its spines that turn: the names of its items, or the numbers of its tracks. */
+    @SuppressWarnings("unchecked")
+    private static List<Object> inside(List<?> page) {
+        List<Object> out = new ArrayList<>();
+        for (Object one : page) {
+            Map<?, ?> row = (Map<?, ?>) one;
+            if (!turns((Map<String, Object>) row)) out.add(row.containsKey("n") ? row.get("n") : row.get("name"));
+        }
+        return out;
+    }
+
+    /** The first object of each, in order. */
+    private static List<Object> of(List<Map<String, Object>> items, String key) {
+        List<Object> out = new ArrayList<>();
+        for (Map<String, Object> item : items) out.add(item.get(key));
+        return out;
+    }
+
+    private static String join(List<?> list) {
+        StringBuilder out = new StringBuilder();
+        for (Object one : list) out.append(out.length() > 0 ? ", " : "").append(one);
+        return out.toString();
+    }
+
+    /** The numbers of the tracks from up to to. */
+    private static List<Object> between(int from, int to) {
+        List<Object> out = new ArrayList<>();
+        for (int i = from; i <= to; i++) out.add(Integer.valueOf(i));
+        return out;
+    }
+
+    /** What the host takes for the data of the plugin, counted roughly as it counts it. */
+    private static int size(Map<String, Object> data) {
+        int size = 0;
+        for (Map.Entry<String, Object> entry : data.entrySet()) {
+            size += entry.getKey().length() + String.valueOf(entry.getValue()).length();
+        }
+        return size;
+    }
+
+    /** What Music Assistant has: 450 albums, 46 playlists, 3 radio stations, and what their tracks are. */
+    private static final int ALBUMS = 450;
+    private static final int PLAYLISTS = 46;
+    private static final int RADIOS = 3;
+    private static final int TRACKS = 600;
+    private static final int PLAYLIST_TRACKS = 520;
+
+    private static String artist(int i) {
+        return (char) ('A' + i % 26) + "rtist " + i;
+    }
+
+    /**
+     * The albums in the order the shelf shows them with the order by artist: by artist, then by
+     * name, as the device's language sorts. Each is the number Music Assistant knows it by.
+     */
+    private static List<Integer> sorted() {
+        final Collator collator = Collator.getInstance();
+        collator.setStrength(Collator.PRIMARY);
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < ALBUMS; i++) out.add(i);
+        Collections.sort(out, (a, b) -> {
+            int byArtist = collator.compare(artist(a), artist(b));
+            return byArtist != 0 ? byArtist : collator.compare("Album " + a, "Album " + b);
+        });
+        return out;
+    }
+
+    /** The names of albums number from up to to. */
+    private static List<Object> named(List<Integer> order, int from, int to) {
+        List<Object> out = new ArrayList<>();
+        for (int i = from; i < to; i++) out.add("Album " + order.get(i));
+        return out;
+    }
+
+    /** What the plugin is given: a library, a player and a queue. */
     private static final class Fake implements PluginHost {
-        final ScheduledExecutorService worker = Executors.newScheduledThreadPool(2);
+        final ThreadFactory daemon = run -> {
+            Thread thread = new Thread(run, "fake-host");
+            thread.setDaemon(true);
+            return thread;
+        };
+        final ScheduledExecutorService worker = Executors.newScheduledThreadPool(2, daemon);
         final Map<String, Map<String, Object>> cards = new LinkedHashMap<>();
         final List<String> services = Collections.synchronizedList(new ArrayList<String>());
         final List<String> maCalls = Collections.synchronizedList(new ArrayList<String>());
@@ -69,6 +179,8 @@ public final class PlayHarness {
         volatile int cardShown;
         /** When the last changes were published, as Kiosk Satellite counts them. */
         final List<Long> changes = new ArrayList<>();
+        /** What the host takes for all the data of a plugin together. */
+        volatile int cap = 65536;
 
         @Override public void showWindow(String title, String message, String buttonLabel) {}
         @Override public void hideWindow() {}
@@ -81,7 +193,7 @@ public final class PlayHarness {
             long now = System.nanoTime();
             synchronized (changes) {
                 changes.removeIf(at -> now - at > 1_000_000_000L);
-                if (changes.size() >= 10) throw new IllegalStateException("Too many changes in a second");
+                if (changes.size() >= 10) throw new IllegalStateException("At most 10 card data changes per second are supported");
                 changes.add(now);
             }
         }
@@ -119,14 +231,15 @@ public final class PlayHarness {
             later(() -> callback.onResult(true, map(), null));
         }
 
+        /** As the host does: what a publish asks is added to what the plugin has published already. What is too much is not counted. */
         @Override
         public void publishCardData(String key, Map<String, Object> data) {
-            counted();
-            int size = 0;
-            for (Map.Entry<String, Object> entry : data.entrySet()) {
-                size += entry.getKey().length() + String.valueOf(entry.getValue()).length();
+            int size = PlayHarness.size(data);
+            for (Map.Entry<String, Map<String, Object>> entry : cards.entrySet()) {
+                if (!entry.getKey().equals(key)) size += PlayHarness.size(entry.getValue());
             }
-            if (size > 60000) throw new IllegalArgumentException("Card data exceeds 64 KB");
+            if (size > cap) throw new IllegalArgumentException("Card data exceeds " + cap / 1024 + " KB");
+            counted();
             cards.put(key, data);
         }
 
@@ -149,7 +262,7 @@ public final class PlayHarness {
                     Object genres = i % 2 == 0 ? Arrays.asList(map("name", "German Hip Hop"))
                         : i < 10 ? Arrays.asList(map("name", "Pop"), map("name", "R&b")) : null;
                     Map<String, Object> artist = map("uri", "library://artist/" + i,
-                                                     "name", (char) ('A' + i % 26) + "rtist " + i,
+                                                     "name", artist(i),
                                                      "item_id", String.valueOf(i), "provider", "library");
                     if (genres != null) artist.put("metadata", map("genres", genres));
                     out.add(artist);
@@ -157,12 +270,22 @@ public final class PlayHarness {
                 return out;
             }
             if (command.endsWith("library_items")) {
+                // A page of what was asked for, by limit and offset, as Music Assistant serves it.
                 libraryCalls.incrementAndGet();
-                List<Object> out = new ArrayList<>();
                 boolean albums = command.contains("albums");
-                int count = albums ? 120 : command.contains("playlists") ? 46 : 0;
-                for (int i = 0; i < count; i++) {
-                    String artist = (char) ('A' + i % 26) + "rtist " + i;
+                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : RADIOS;
+                int limit = ((Number) args.get("limit")).intValue();
+                int offset = ((Number) args.get("offset")).intValue();
+                List<Object> out = new ArrayList<>();
+                for (int i = offset; i < Math.min(offset + limit, count); i++) {
+                    if (!albums) {
+                        out.add(command.contains("playlists")
+                            ? map("uri", "library://playlist/" + i, "name", "Playlist " + i, "owner", "Nova",
+                                  "item_id", String.valueOf(i), "provider", "library")
+                            : map("uri", "library://radio/" + i, "name", "Radio " + i,
+                                  "item_id", String.valueOf(i), "provider", "library"));
+                        continue;
+                    }
                     // Every other album has its covers on the server, behind the picture proxy.
                     // Some of the others have one on the internet, and the rest none at all.
                     List<Object> pictures = i % 2 == 0
@@ -178,21 +301,24 @@ public final class PlayHarness {
                     Map<String, Object> metadata = new LinkedHashMap<>();
                     if (i < 4) metadata.put("genres", Arrays.asList(map("name", i % 2 == 0 ? "Rock" : "Jazz")));
                     metadata.put("images", pictures);
-                    out.add(albums
-                        ? map("uri", "library://album/" + i, "name", "Album " + i,
-                              "artists", Arrays.asList(map("name", artist)), "item_id", String.valueOf(i),
-                              "provider", "library", "year", 1980 + i % 40,
-                              "metadata", metadata,
-                              "provider_mappings", Arrays.asList(map("provider_domain", "library", "audio_format",
-                                  map("content_type", "audio/flac", "bit_depth", 24, "sample_rate", 96000))))
-                        : map("uri", "library://playlist/" + i, "name", "Playlist " + i, "owner", "Nova",
-                              "item_id", String.valueOf(i), "provider", "library"));
+                    out.add(map("uri", "library://album/" + i, "name", "Album " + i,
+                                "artists", Arrays.asList(map("name", artist(i))), "item_id", String.valueOf(i),
+                                "provider", "library", "year", 1980 + i % 40, "date_added", "2026-01-01T00:00:00Z",
+                                "metadata", metadata,
+                                "provider_mappings", Arrays.asList(map("provider_domain", "library", "audio_format",
+                                    map("content_type", "audio/flac", "bit_depth", 24, "sample_rate", 96000)))));
                 }
                 return out;
             }
             if (command.endsWith("_tracks")) {
+                // An album has 600 tracks, a playlist 520 and a radio station 5. Albums and playlists
+                // answer a page by limit and offset, as Music Assistant does; a radio station names its tracks whole.
+                boolean radios = command.contains("radios");
+                int count = radios ? 5 : command.contains("albums") ? TRACKS : PLAYLIST_TRACKS;
+                int limit = args.get("limit") instanceof Number ? ((Number) args.get("limit")).intValue() : count;
+                int offset = args.get("offset") instanceof Number ? ((Number) args.get("offset")).intValue() : 0;
                 List<Object> out = new ArrayList<>();
-                for (int i = 1; i <= 120; i++) {
+                for (int i = offset + 1; i <= Math.min(offset + limit, count); i++) {
                     out.add(map("name", "Track " + i, "duration", 200 + i, "uri", "library://track/" + i,
                                 "provider_mappings", Arrays.asList(
                                     map("provider_domain", "spotify--someone", "audio_format",
@@ -204,7 +330,7 @@ public final class PlayHarness {
             }
             if (command.equals("player_queues/items")) {
                 List<Object> out = new ArrayList<>();
-                for (String uri : Arrays.asList("library://track/3", "library://track/1", "library://track/2")) {
+                for (String uri : Arrays.asList("library://track/250", "library://track/1", "library://track/3")) {
                     out.add(map("uri", uri));
                 }
                 return out;
@@ -215,116 +341,282 @@ public final class PlayHarness {
 
     @SuppressWarnings("unchecked")
     public static void main(String[] args) {
-        Fake host = new Fake();
-        MusicShelfPlugin plugin = new MusicShelfPlugin();
+        try {
+            run();
+        } catch (Throwable problem) {
+            failed++;
+            System.out.println("FAILED  the run stopped: " + problem);
+            for (StackTraceElement at : problem.getStackTrace()) System.out.println("        at " + at);
+        }
+        System.out.println(failed == 0 ? checks + " checks of the plugin passed" : failed + " of " + checks + " checks of the plugin failed");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void run() {
+        host = new Fake();
+        plugin = new MusicShelfPlugin();
         Map<String, Object> settings = map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30,
                                            "server", "http://192.168.1.10:8095/");
         plugin.start(host, settings);
-        pause(400);
-        Map<String, Object> library = host.cards.get("library");
-        List<Object> albums = (List<Object>) library.get("albums");
-        check(albums.size() == 120, "120 albums published, got " + albums.size());
-        Map<String, Object> first = (Map<String, Object>) albums.get(0);
+        pause(700);
+        List<Integer> order = sorted();
+
+        // The library is read in pages. The shelf shows the first page of a kind, with a spine that
+        // turns to the next at its end.
+        List<Object> albums = row("albums");
+        int per = inside(albums).size();
+        check(albums.size() == per + 1 && Boolean.TRUE.equals(item(albums, per).get("more")),
+              "the first page ends with the spine that turns to the next page: " + albums.size() + " spines");
+        check(named(order, 0, per).equals(inside(albums)), "the page shows the albums in the order of the shelf");
+        check("More albums".equals(item(albums, per).get("name")) && "shelf://more".equals(item(albums, per).get("uri"))
+                  && "mdi:chevron-right".equals(item(albums, per).get("gi")) && "".equals(item(albums, per).get("sub")),
+              "the spine that turns says what it does: " + item(albums, per));
+        check(!item(albums, 0).containsKey("l") && !item(albums, 0).containsKey("da"),
+              "what only the plugin keeps is not published: " + item(albums, 0).keySet());
+        check(host.libraryCalls.get() == 5, "the library is read in five pages: three of albums, one of playlists, one of radio, got " + host.libraryCalls.get());
+        check(host.maCalls.get(0).endsWith("music/albums/library_items {limit=200, offset=0, summary=false}")
+                  && host.maCalls.get(3).endsWith("music/albums/library_items {limit=200, offset=200, summary=false}")
+                  && host.maCalls.get(4).endsWith("music/albums/library_items {limit=200, offset=400, summary=false}"),
+              "each page is asked for by limit and offset: " + join(host.maCalls.subList(0, 5)));
+        Map<String, Object> first = item(albums, 0);
         check("Artist 0".equals(first.get("sub")), "the first album is by Artist 0, got " + first.get("sub"));
         check(Arrays.asList("#8CCBFF").equals(first.get("sv")), "the services of a spine: " + first.get("sv"));
-        check(Integer.valueOf(1).equals(library.get("window")), "the shelf is whole once loaded");
-        check(host.libraryCalls.get() == 3, "three library reads, got " + host.libraryCalls);
-        check("ABCDEFGHIJKLMNOPQRSTUVWXYZ".equals(library.get("letters")), "the letters: " + library.get("letters"));
+        check(Integer.valueOf(1).equals(library().get("window")) && Integer.valueOf(0).equals(library().get("start")),
+              "the shelf is whole once loaded");
+        check("ABCDEFGHIJKLMNOPQRSTUVWXYZ".equals(library().get("letters")), "the letters: " + library().get("letters"));
+        check(row("playlists").isEmpty() && row("radios").isEmpty(), "only the page of the row that shows is published");
         // What a card on a native dashboard cannot read from the settings comes with the library.
-        check("media_player.kitchen".equals(library.get("player")) && Boolean.FALSE.equals(library.get("debug")),
-              "the library names the player and the readings setting for a card: " + library.get("player") + ", " + library.get("debug"));
+        check("media_player.kitchen".equals(library().get("player")) && Boolean.FALSE.equals(library().get("debug")),
+              "the library names the player and the readings setting for a card: " + library().get("player") + ", " + library().get("debug"));
         // The covers: the server's picture proxy first, then a picture on the internet, else nothing.
         check("http://192.168.1.10:8095/imageproxy/front0?size=512&fmt=jpg".equals(first.get("img")),
               "a cover comes from the picture proxy: " + first.get("img"));
-        check("https://i.scdn.co/image/1".equals(((Map<String, Object>) albums.get(place(albums, "Album 1"))).get("img")),
-              "a cover on the internet: " + ((Map<String, Object>) albums.get(place(albums, "Album 1"))).get("img"));
-        check(((Map<String, Object>) albums.get(place(albums, "Album 11"))).get("img") == null,
-              "an album without a picture has no cover: " + ((Map<String, Object>) albums.get(place(albums, "Album 11"))).get("img"));
+        check("https://i.scdn.co/image/1".equals(item(albums, place(albums, "Album 1")).get("img")),
+              "a cover on the internet: " + item(albums, place(albums, "Album 1")).get("img"));
+        check(item(albums, place(albums, "Album 27")).get("img") == null,
+              "an album without a picture has no cover: " + item(albums, place(albums, "Album 27")).get("img"));
         Object guitar = null;
         for (Object album : albums) {
             if ("Artist 0".equals(((Map<String, Object>) album).get("sub"))) guitar = ((Map<String, Object>) album).get("gi");
         }
         check("mdi:guitar-electric".equals(guitar), "a rock album carries the guitar: " + guitar);
         // The albums without a genre of their own carry that of their artist.
-        check("mdi:music-note".equals(((Map<String, Object>) albums.get(place(albums, "Album 7"))).get("gi")),
-              "an album by a pop artist carries the note: " + ((Map<String, Object>) albums.get(place(albums, "Album 7"))).get("gi"));
-        check("mdi:microphone-variant".equals(((Map<String, Object>) albums.get(place(albums, "Album 30"))).get("gi")),
-              "an album by a hip hop artist carries the microphone: " + ((Map<String, Object>) albums.get(place(albums, "Album 30"))).get("gi"));
-        check("mdi:album".equals(((Map<String, Object>) albums.get(place(albums, "Album 45"))).get("gi")),
-              "an album by an artist without a genre keeps the album: " + ((Map<String, Object>) albums.get(place(albums, "Album 45"))).get("gi"));
+        check("mdi:music-note".equals(item(albums, place(albums, "Album 5")).get("gi")),
+              "an album by a pop artist carries the note: " + item(albums, place(albums, "Album 5")).get("gi"));
+        check("mdi:microphone-variant".equals(item(albums, place(albums, "Album 30")).get("gi")),
+              "an album by a hip hop artist carries the microphone: " + item(albums, place(albums, "Album 30")).get("gi"));
+        check("mdi:album".equals(item(albums, place(albums, "Album 27")).get("gi")),
+              "an album by an artist without a genre keeps the album: " + item(albums, place(albums, "Album 27")).get("gi"));
 
         // The user comes to the view.
         plugin.onEvent("ks.navigation.view", map("view", "plugin_view", "id", "music-shelf/shelf"));
         pause(100);
 
-        // A letter jump: the first few spines, then the rest of the row.
-        plugin.execute("open", map("args", Arrays.asList("albums", "C")));
-        library = host.cards.get("library");
-        check("C".equals(library.get("letter")) && Integer.valueOf(0).equals(library.get("window")), "a jump starts narrow");
-        int start = (Integer) library.get("start");
-        check(((String) ((Map<String, Object>) albums.get(start)).get("sub")).startsWith("C"), "the row starts with the first artist under C");
+        // A letter jump: the first few spines, then the rest of the page. Past the first page, the
+        // page begins with the spine that turns back, and the row starts past it.
+        ask("open", "albums", "C");
+        check("C".equals(library().get("letter")) && Integer.valueOf(0).equals(library().get("window")), "a jump starts narrow");
+        int start = (Integer) library().get("start");
+        albums = row("albums");
+        int at = 0;
+        while (at < order.size() && !artist(order.get(at)).startsWith("C")) at++;
+        check(start == 1 && Boolean.TRUE.equals(item(albums, 0).get("back")) && artist(order.get(at)).equals(item(albums, start).get("sub")),
+              "a jump past the first page: the spine that turns back, then the first artist under C: " + start + ", " + item(albums, start).get("sub"));
         pause(600);
-        check(Integer.valueOf(1).equals(host.cards.get("library").get("window")), "the rest of the row follows");
-        plugin.execute("open", map("args", Arrays.asList("albums", "C")));
-        check("".equals(host.cards.get("library").get("letter")) && Integer.valueOf(0).equals(host.cards.get("library").get("start")),
-              "tapping the letter again shows the whole row");
+        check(Integer.valueOf(1).equals(library().get("window")), "the rest of the page follows");
+        int shown = Math.min(per, ALBUMS - at);
+        List<Object> jumped = inside(albums);
+        check(named(order, at, at + shown).equals(jumped), "the page from a letter holds the items from there on");
+        check(albums.size() == shown + 2 && Boolean.TRUE.equals(item(albums, albums.size() - 1).get("more")),
+              "with a spine that turns at each end: " + albums.size() + " spines");
+        ask("open", "albums", "C");
+        check("".equals(library().get("letter")) && Integer.valueOf(0).equals(library().get("start")),
+              "tapping the letter again shows the page from its start");
         pause(500);
-        plugin.execute("open", map("args", Arrays.asList("albums", "z")));
-        check("Z".equals(host.cards.get("library").get("letter")), "a lower case letter works too");
-        pause(500);
+        check(Boolean.TRUE.equals(item(row("albums"), 0).get("back")), "which is the spine that turns back: " + item(row("albums"), 0));
+        ask("open", "albums", "z");
+        check("Z".equals(library().get("letter")), "a lower case letter works too");
+        pause(600);
+        int zAt = 0;
+        while (zAt < order.size() && !artist(order.get(zAt)).startsWith("Z")) zAt++;
+        check(named(order, zAt, ALBUMS).equals(inside(row("albums"))) && Boolean.TRUE.equals(item(row("albums"), 0).get("back")),
+              "the page under the last letter begins with the spine that turns back and runs to the end of the library: "
+              + row("albums").size() + " spines");
+        ask("open", "albums", "more");
+        pause(600);
+        check(named(order, zAt, ALBUMS).equals(inside(row("albums"))),
+              "the spine that turns forward does nothing on the last page");
 
-        // An album comes out. The spine said how tall the shelf is.
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 7")), "272")));
-        Map<String, Object> album = host.cards.get("album");
-        check(album != null && Boolean.TRUE.equals(album.get("opening")) && Long.valueOf(272).equals(album.get("h")),
-              "the item comes out with its cover still as narrow as its spine, 272 tall: " + album);
+        // The pages of a row: forward from the start, and back again.
+        ask("open", "albums");
+        pause(600);
+        albums = row("albums");
+        List<Object> page1 = inside(albums);
+        check(named(order, 0, per).equals(page1) && !turns(item(albums, 0)) && turns(item(albums, albums.size() - 1)),
+              "the row shows its first page: a spine that turns at its end only, got " + albums.size() + " spines");
+        ask("open", "albums", "back");
         pause(300);
-        album = host.cards.get("album");
-        check(album != null && "Album 7".equals(album.get("name")) && !album.containsKey("opening"),
-              "Album 7 is out and its cover unfolds: " + album);
-        check(Boolean.FALSE.equals(album.get("loading")) && ((List<?>) album.get("tracks")).size() == 100, "100 tracks are read");
-        check("Spotify \u00b7 Local files".equals(album.get("badge")), "the badge: " + album.get("badge"));
-        check("FLAC 16/44".equals(album.get("q")), "the quality: " + album.get("q"));
-        check(((List<?>) album.get("sv")).size() == 2, "the colors: " + album.get("sv"));
+        check(page1.equals(inside(row("albums"))), "the spine that turns back does nothing on the first page");
+        ask("open", "albums", "more");
+        pause(600);
+        List<Object> page2 = row("albums");
+        check(named(order, per, Math.min(2 * per, ALBUMS)).equals(inside(page2)) && Boolean.TRUE.equals(item(page2, 0).get("back"))
+                  && Boolean.TRUE.equals(item(page2, page2.size() - 1).get("more")),
+              "the next page begins with the spine that turns back and ends with the one that turns forward: " + page2.size() + " spines");
+        check(Integer.valueOf(1).equals(library().get("window")) && Integer.valueOf(0).equals(library().get("start")),
+              "and shows it: the row starts at its left");
+        ask("open", "albums", "back");
+        pause(600);
+        check(named(order, 0, per).equals(inside(row("albums"))), "back shows the page that was shown before");
+        ask("open", "albums", "more");
+        pause(600);
+        ask("open", "albums", "more");
+        pause(600);
+        check(named(order, 2 * per, 3 * per).equals(inside(row("albums"))), "the third page holds as many again: " + inside(row("albums")).size());
+        ask("open", "albums", "more");
+        pause(600);
+        check(named(order, 3 * per, ALBUMS).equals(inside(row("albums"))) && Boolean.TRUE.equals(item(row("albums"), 0).get("back"))
+                  && !turns(item(row("albums"), row("albums").size() - 1)),
+              "the last page holds the rest, with a spine that turns back only: " + row("albums").size() + " spines");
+        ask("open", "albums", "more");
+        pause(300);
+        check(named(order, 3 * per, ALBUMS).equals(inside(row("albums"))), "the spine that turns forward does nothing on the last page");
+        ask("open", "albums", "back");
+        pause(600);
+        ask("open", "albums", "back");
+        pause(600);
+        check(named(order, per, 2 * per).equals(inside(row("albums"))), "and back is the page between");
+        ask("open", "albums", "back");
+        pause(600);
+        check(named(order, 0, per).equals(inside(row("albums"))), "and back again the first");
 
-        // Play from a track: Music Assistant starts the album there, on the player's queue.
+        // Another row shows its own page.
+        ask("open", "radios");
+        pause(600);
+        check("radios".equals(library().get("tab")) && "Radio 0".equals(item(row("radios"), 0).get("name")) && row("radios").size() == RADIOS
+                  && row("albums").isEmpty(),
+              "the radio row shows its three stations alone");
+        ask("open", "playlists");
+        pause(600);
+        check(row("playlists").size() == PLAYLISTS && "Playlist 0".equals(item(row("playlists"), 0).get("name")),
+              "the playlist row shows its 46 playlists");
+        // A radio station names its tracks whole: Music Assistant's command for them takes no page.
+        ask("open", "radios");
+        pause(1100);
+        ask("open", "radios", "1");
+        pause(500);
+        check("Radio 1".equals(album().get("name")) && ((List<?>) album().get("tracks")).size() == 5,
+              "Radio 1 is out with its five tracks: " + album());
+        check(host.maCalls.get(host.maCalls.size() - 1).endsWith("music/radios/radio_tracks {item_id=1, provider_instance_id_or_domain=library}"),
+              "asked for whole, without limit and offset: " + host.maCalls.get(host.maCalls.size() - 1));
+        plugin.execute("close", map());
+
+        // An album comes out of the page it is on. The spine said how tall the shelf is. Another
+        // row than the one that shows may be named, as a gesture does: it shows from its start.
+        int five = order.indexOf(5);
+        ask("open", "albums", String.valueOf(five), "272");
+        pause(50);
+        check(album() != null && "Album 5".equals(album().get("name")) && Integer.valueOf(five).equals(album().get("i")),
+              "an album of another row comes out of that row's first page: " + album());
+        pause(400);
+        check(album() != null && !album().containsKey("opening") && Long.valueOf(272).equals(album().get("h")),
+              "Album 5 is out and its cover unfolds: " + album());
+        List<Object> tracks = (List<Object>) album().get("tracks");
+        check(Boolean.FALSE.equals(album().get("loading")) && tracks.size() == 100 && inside(tracks).size() == 99,
+              "of 600 tracks the first page shows 99 and the line that turns forward: " + tracks.size());
+        check(Boolean.TRUE.equals(item(tracks, 99).get("more")) && "More tracks".equals(item(tracks, 99).get("title"))
+                  && "shelf://more".equals(item(tracks, 99).get("uri")),
+              "the last line turns to the next page: " + item(tracks, 99));
+        check(((String) album().get("meta")).contains("600 tracks"), "the item counts all its tracks: " + album().get("meta"));
+        check(host.maCalls.stream().anyMatch(call -> call.endsWith("music/albums/album_tracks {item_id=5, provider_instance_id_or_domain=library, limit=500}"))
+                  && host.maCalls.stream().anyMatch(call -> call.endsWith("music/albums/album_tracks {item_id=5, provider_instance_id_or_domain=library, limit=500, offset=500}")),
+              "the tracks are read in pages of 500, by limit and offset: " + join(host.maCalls.subList(host.maCalls.size() - 3, host.maCalls.size())));
+        check("Spotify · Local files".equals(album().get("badge")), "the badge: " + album().get("badge"));
+        check("FLAC 16/44".equals(album().get("q")), "the quality: " + album().get("q"));
+        check(((List<?>) album().get("sv")).size() == 2, "the colors: " + album().get("sv"));
+
+        // The pages of the track list: 99 tracks on the first, 98 on the pages between, each page
+        // with a line that turns at each end where another page is.
+        // Opening the item took six changes in half a second; the host takes ten a second.
+        pause(1100);
+        ask("press", "more");
+        tracks = (List<Object>) album().get("tracks");
+        check(Boolean.TRUE.equals(album().get("short")) && Boolean.TRUE.equals(item(tracks, 0).get("back"))
+                  && "Previous tracks".equals(item(tracks, 0).get("title")),
+              "the next page begins with the line that turns back, and stands short until it is drawn: " + item(tracks, 0));
+        check(between(100, 197).equals(inside(tracks)) && tracks.size() == 100 && turns(item(tracks, 99)),
+              "it holds the next 98 tracks and a line that turns forward");
+        pause(700);
+        check(!album().containsKey("short"), "then the whole page stands");
+        ask("press", "back");
+        pause(700);
+        check(Integer.valueOf(1).equals(item((List<?>) album().get("tracks"), 0).get("n")), "back is the first page again");
+        for (int page = 2; page <= 7; page++) {
+            ask("press", "more");
+            pause(700);
+        }
+        tracks = (List<Object>) album().get("tracks");
+        check(between(595, TRACKS).equals(inside(tracks)) && turns(item(tracks, 0)) && !turns(item(tracks, tracks.size() - 1)),
+              "the last page holds the rest, and no line that turns forward: " + tracks.size() + " lines");
+        ask("press", "more");
+        pause(300);
+        check(Integer.valueOf(595).equals(item((List<?>) album().get("tracks"), 1).get("n")), "the line that turns forward does nothing on the last page");
+        ask("press", "back");
+        pause(700);
+        check(between(496, 593).equals(inside((List<?>) album().get("tracks"))), "back from the last page is the page before it");
+        for (int page = 0; page < 5; page++) {
+            ask("press", "back");
+            pause(700);
+        }
+        tracks = (List<Object>) album().get("tracks");
+        check(Integer.valueOf(1).equals(item(tracks, 0).get("n")) && !turns(item(tracks, 0)) && turns(item(tracks, 99)),
+              "and back five times more is the first page, without a line that turns back: " + item(tracks, 0));
+        ask("press", "back");
+        pause(300);
+        check(Integer.valueOf(1).equals(item((List<?>) album().get("tracks"), 0).get("n")), "the line that turns back does nothing on the first page");
+
+        // Play from a track of a page that is not shown: Music Assistant starts the album there, on
+        // the player's queue.
         host.entity = map("state", "paused", "attributes", map("active_queue", "RINCON_1", "media_title", "Old", "media_album_name", "Other"));
-        plugin.execute("press", map("args", Arrays.asList("track", "3")));
+        ask("press", "track", "150");
         pause(1300);
         String started = host.maCalls.get(host.maCalls.size() - 2);
-        check(started.contains("player_queues/play_media {queue_id=RINCON_1, media=library://album/7, start_item=library://track/3, option=replace}"),
+        check(started.contains("player_queues/play_media {queue_id=RINCON_1, media=library://album/5, start_item=library://track/150, option=replace}"),
               "play_media at the track: " + started);
         String read = host.maCalls.get(host.maCalls.size() - 1);
         check(read.startsWith("player_queues/items"), "the queue is read after a start: " + read);
-        check(Arrays.asList("library://track/3", "library://track/1", "library://track/2").equals(host.cards.get("album").get("queue")),
-              "the album carries the queue: " + host.cards.get("album").get("queue"));
+        List<Object> queued = (List<Object>) album().get("qorder");
+        check(Arrays.asList(250, 1, 3).equals(of((List<Map<String, Object>>) (List<?>) queued, "n"))
+                  && Arrays.asList(1, 2, 3).equals(of((List<Map<String, Object>>) (List<?>) queued, "ord")),
+              "the item carries its tracks in the order of the queue, each with its place: " + queued);
 
         // Hold a track: the view asks, the answer adds it.
-        plugin.execute("press", map("args", Arrays.asList("hold", "5")));
+        ask("press", "hold", "240");
         pause(60);
-        check(Integer.valueOf(5).equals(host.cards.get("album").get("ask")), "holding track 5 asks about it");
-        plugin.execute("press", map("args", Arrays.asList("cancel")));
+        check(Integer.valueOf(240).equals(album().get("ask")), "holding a track of another page asks about it");
+        ask("press", "cancel");
         pause(60);
-        check(!host.cards.get("album").containsKey("ask"), "cancel dismisses the question");
-        plugin.execute("press", map("args", Arrays.asList("hold", "5")));
+        check(!album().containsKey("ask"), "cancel dismisses the question");
+        ask("press", "hold", "5");
         pause(60);
-        plugin.execute("press", map("args", Arrays.asList("playnext", "5")));
+        ask("press", "playnext", "5");
         pause(60);
         check(host.maCalls.get(host.maCalls.size() - 1).endsWith("media=library://track/5, option=next}"),
               "play next: " + host.maCalls.get(host.maCalls.size() - 1));
-        plugin.execute("press", map("args", Arrays.asList("append", "6")));
+        ask("press", "append", "6");
         pause(60);
         check(host.maCalls.get(host.maCalls.size() - 1).endsWith("media=library://track/6, option=add}"),
               "add to the end: " + host.maCalls.get(host.maCalls.size() - 1));
 
         // The play button.
         host.services.clear();
-        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 7"));
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 5"));
         plugin.execute("pause", map());
         pause(100);
         check(host.services.contains("media_pause {}"), "this album plays: pause, got " + host.services);
         host.services.clear();
-        host.entity = map("state", "paused", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 7"));
+        host.entity = map("state", "paused", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 5"));
         plugin.execute("pause", map());
         pause(100);
         check(host.services.contains("media_play {}"), "this album is paused: play, got " + host.services);
@@ -332,25 +624,25 @@ public final class PlayHarness {
         host.entity = map("state", "paused", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Something else"));
         plugin.execute("pause", map());
         pause(100);
-        check(host.services.contains("play_media {media_content_id=library://album/7, media_content_type=music}"),
+        check(host.services.contains("play_media {media_content_id=library://album/5, media_content_type=music}"),
               "another album is paused: start this one, got " + host.services);
         host.services.clear();
-        plugin.execute("press", map("args", Arrays.asList("next")));
+        ask("press", "next");
         pause(100);
         check(host.services.isEmpty(), "next does nothing while another album plays");
-        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 7"));
-        plugin.execute("press", map("args", Arrays.asList("next")));
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 5"));
+        ask("press", "next");
         pause(100);
         check(host.services.contains("media_next_track {}"), "next skips within the album");
 
         // Volume, seeking, mute and shuffle.
         host.services.clear();
-        plugin.execute("press", map("args", Arrays.asList("volume", "55")));
-        plugin.execute("press", map("args", Arrays.asList("volume", "400")));
-        plugin.execute("press", map("args", Arrays.asList("volume", "loud")));
-        plugin.execute("press", map("args", Arrays.asList("seek", "83.9")));
-        plugin.execute("press", map("args", Arrays.asList("mute")));
-        plugin.execute("press", map("args", Arrays.asList("shuffle")));
+        ask("press", "volume", "55");
+        ask("press", "volume", "400");
+        ask("press", "volume", "loud");
+        ask("press", "seek", "83.9");
+        ask("press", "mute");
+        ask("press", "shuffle");
         pause(200);
         check(host.services.contains("volume_set {volume_level=0.55}"), "volume 55, got " + host.services);
         check(host.services.contains("volume_set {volume_level=1.0}"), "volume 400 is 1");
@@ -367,31 +659,62 @@ public final class PlayHarness {
         check(host.services.contains("media_stop {}"), "and stops it, got " + host.services);
         host.services.clear();
 
-        // A letter jump while an album is out puts it back first.
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 5")), "290")));
-        check(host.cards.containsKey("album") && Long.valueOf(290).equals(host.cards.get("album").get("h")),
-              "another album comes out with the shelf's height: " + host.cards.get("album"));
-        plugin.execute("open", map("args", Arrays.asList("albums", "B")));
-        check(!host.cards.containsKey("album"), "a jump puts the item back");
-        check("B".equals(host.cards.get("library").get("letter")), "and starts the row under B: " + host.cards.get("library").get("letter"));
+        // The host takes 64 KB for everything together. Where the page and the item that is out are
+        // more, the page stands shorter, and is whole again once the item is back.
+        ask("open", "albums");
         pause(600);
+        int whole = size(library());
+        int at27 = place(row("albums"), "Album 27");
+        ask("open", "albums", String.valueOf(at27), "272");
+        pause(500);
+        int one = size(album());
+        check(one < whole, "the item is smaller than the page: " + one + " against " + whole);
+        ask("open");
+        pause(150);
+        host.cap = whole + one / 2;
+        ask("open", "albums", String.valueOf(at27), "272");
+        pause(500);
+        check(album() != null && album().get("tracks") != null && !host.logs.stream().anyMatch(line -> line.contains("does not fit")),
+              "the item shows where the host takes less than the page and the item together: " + album());
+        check(row("albums").size() <= 101 && size(library()) + size(album()) <= host.cap && Integer.valueOf(at27).equals(album().get("i")),
+              "so the page stood shorter, with the item still on it: " + row("albums").size() + " spines");
+        ask("open");
+        pause(150);
+        check(row("albums").size() == per + 1, "and is whole again once the item is back: " + row("albums").size() + " spines");
+        host.cap = 65536;
+
+        // A letter jump while an album is out puts it back first. The host's changes of the last
+        // second are spent by now, so the shelf is shown from its start first.
+        ask("open", "albums");
+        pause(1100);
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 3")), "290");
+        check(host.cards.containsKey("album") && Long.valueOf(290).equals(album().get("h")),
+              "another album comes out with the shelf's height: " + album());
+        ask("open", "albums", "B");
+        check(!host.cards.containsKey("album"), "a jump puts the item back");
+        check("B".equals(library().get("letter")), "and starts the row under B: " + library().get("letter"));
+        pause(600);
+        // Without a letter on, a refresh shows the first page again.
+        ask("open", "albums");
+        pause(1100);
 
         // Without the server's address only covers on the internet can be loaded.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "server", ""));
-        plugin.execute("press", map("args", Arrays.asList("refresh")));
-        pause(400);
-        albums = (List<Object>) host.cards.get("library").get("albums");
-        check(((Map<String, Object>) albums.get(0)).get("img") == null,
-              "without the address a cover on the server is not loaded, got " + ((Map<String, Object>) albums.get(0)).get("img"));
-        check("https://i.scdn.co/image/1".equals(((Map<String, Object>) albums.get(place(albums, "Album 1"))).get("img")),
-              "one on the internet still is: " + ((Map<String, Object>) albums.get(place(albums, "Album 1"))).get("img"));
+        ask("press", "refresh");
+        pause(700);
+        albums = row("albums");
+        check(named(order, 0, per).equals(inside(albums)), "a refresh shows the first page again");
+        check(item(albums, 0).get("img") == null,
+              "without the address a cover on the server is not loaded, got " + item(albums, 0).get("img"));
+        check("https://i.scdn.co/image/1".equals(item(albums, place(albums, "Album 1")).get("img")),
+              "one on the internet still is: " + item(albums, place(albums, "Album 1")).get("img"));
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30,
                              "server", "http://192.168.1.10:8095/"));
-        plugin.execute("press", map("args", Arrays.asList("refresh")));
-        pause(400);
-        albums = (List<Object>) host.cards.get("library").get("albums");
-        check("http://192.168.1.10:8095/imageproxy/front0?size=512&fmt=jpg".equals(((Map<String, Object>) albums.get(0)).get("img")),
-              "with the address the proxy serves it again, got " + ((Map<String, Object>) albums.get(0)).get("img"));
+        ask("press", "refresh");
+        pause(700);
+        albums = row("albums");
+        check("http://192.168.1.10:8095/imageproxy/front0?size=512&fmt=jpg".equals(item(albums, 0).get("img")),
+              "with the address the proxy serves it again, got " + item(albums, 0).get("img"));
 
         // Without the address the plugin reads it off the player's entity: Home Assistant shows the
         // player's picture from Music Assistant's picture proxy, whose address names the server.
@@ -399,56 +722,61 @@ public final class PlayHarness {
                           map("entity_picture", "http://192.168.1.10:8095/imageproxy/front9?size=512&fmt=jpg"));
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "server", ""));
         pause(1000);
-        albums = (List<Object>) host.cards.get("library").get("albums");
-        check("http://192.168.1.10:8095/imageproxy/front0?size=512&fmt=jpg".equals(((Map<String, Object>) albums.get(0)).get("img")),
-              "the address is read off the player's entity, got " + ((Map<String, Object>) albums.get(0)).get("img"));
+        albums = row("albums");
+        check("http://192.168.1.10:8095/imageproxy/front0?size=512&fmt=jpg".equals(item(albums, 0).get("img")),
+              "the address is read off the player's entity, got " + item(albums, 0).get("img"));
         // What the user set wins over what was found.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30,
                              "server", "http://192.168.1.99:8095/"));
         pause(1000);
-        albums = (List<Object>) host.cards.get("library").get("albums");
-        check("http://192.168.1.99:8095/imageproxy/front0?size=512&fmt=jpg".equals(((Map<String, Object>) albums.get(0)).get("img")),
-              "an address that is set wins, got " + ((Map<String, Object>) albums.get(0)).get("img"));
+        albums = row("albums");
+        check("http://192.168.1.99:8095/imageproxy/front0?size=512&fmt=jpg".equals(item(albums, 0).get("img")),
+              "an address that is set wins, got " + item(albums, 0).get("img"));
         // A picture from somewhere else names no server.
         host.entity = map("state", "idle", "attributes", map("entity_picture", "https://example.com/picture.png"));
         plugin.configure(map("player", "media_player.hall", "order", "Artist", "closeAfter", 30, "server", ""));
         pause(1000);
-        albums = (List<Object>) host.cards.get("library").get("albums");
-        check(((Map<String, Object>) albums.get(0)).get("img") == null,
-              "a picture from somewhere else names no server, got " + ((Map<String, Object>) albums.get(0)).get("img"));
+        albums = row("albums");
+        check(item(albums, 0).get("img") == null,
+              "a picture from somewhere else names no server, got " + item(albums, 0).get("img"));
 
         // The look comes with the library, and changes at once when the user chooses another.
-        check("Dark".equals(host.cards.get("library").get("look")),
-              "the look is published, got " + host.cards.get("library").get("look"));
+        check("Dark".equals(library().get("look")),
+              "the look is published, got " + library().get("look"));
         plugin.configure(map("player", "media_player.hall", "order", "Artist", "closeAfter", 30,
                              "look", "Light"));
-        check("Light".equals(host.cards.get("library").get("look")),
-              "another look is published at once, got " + host.cards.get("library").get("look"));
+        check("Light".equals(library().get("look")),
+              "another look is published at once, got " + library().get("look"));
 
         host.services.clear();
-        List<?> playlists = (List<?>) host.cards.get("library").get("playlists");
-        plugin.execute("open", map("args", Arrays.asList("playlists", "p")));
-        check("playlists".equals(host.cards.get("library").get("tab")) && "P".equals(host.cards.get("library").get("letter")),
-              "open with a row and a letter starts that row under the letter: " + host.cards.get("library").get("tab")
-              + ", " + host.cards.get("library").get("letter"));
-        pause(1000);
-        plugin.execute("open", map("args", Arrays.asList("playlists", String.valueOf(place(playlists, "Playlist 2")))));
-        pause(300);
-        check("Playlist 2".equals(host.cards.get("album").get("name")), "Playlist 2 is out");
+        ask("open", "playlists", "p");
+        pause(600);
+        List<?> playlists = row("playlists");
+        check("playlists".equals(library().get("tab")) && "P".equals(library().get("letter")),
+              "open with a row and a letter starts that row under the letter: " + library().get("tab")
+              + ", " + library().get("letter"));
+        pause(600);
+        ask("open", "playlists", String.valueOf(place(playlists, "Playlist 2")));
+        pause(400);
+        check("Playlist 2".equals(album().get("name")), "Playlist 2 is out");
+        check(((String) album().get("meta")).contains("520 tracks") && inside((List<?>) album().get("tracks")).size() == 99,
+              "with its 520 tracks, read in two pages and shown a page at a time: " + album().get("meta"));
         plugin.execute("stop", map());
         pause(100);
         check(host.services.isEmpty(), "stop on a playlist nobody plays stops nothing, got " + host.services);
 
         // An item nobody plays goes back by itself. One that plays stays out.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 1));
+        ask("open", "albums");
+        pause(600);
         host.entity = map("state", "idle", "attributes", map());
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 9")))));
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 3")));
         pause(300);
-        check(host.cards.containsKey("album"), "Album 9 is out");
+        check(host.cards.containsKey("album") && "Album 3".equals(album().get("name")), "Album 3 is out of the album row");
         pause(1500);
         check(!host.cards.containsKey("album"), "and goes back after a second without a touch");
         host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 4"));
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 4")))));
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 4")));
         pause(1500);
         check(host.cards.containsKey("album"), "the album that plays stays out");
         host.entity = map("state", "idle", "attributes", map());
@@ -456,14 +784,14 @@ public final class PlayHarness {
         check(host.cards.containsKey("album"), "and stays out after the player stopped it");
         plugin.execute("close", map());
         check(!host.cards.containsKey("album"), "close puts it back");
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 1")))));
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 1")));
         check(host.cards.containsKey("album"), "Album 1 is out again");
         plugin.execute("open", map());
         check(!host.cards.containsKey("album"), "open alone puts it back");
 
         // Away from the view a gesture still works.
         plugin.onEvent("ks.navigation.view", map("view", "compass", "id", "home"));
-        plugin.execute("open", map("args", Arrays.asList("albums", String.valueOf(place(albums, "Album 1")))));
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 1")));
         pause(300);
         check(host.cards.containsKey("album"), "a gesture opens an album while the view is away");
 
@@ -478,9 +806,10 @@ public final class PlayHarness {
         plugin.onEvent("ks.dashboard.cards", map("time", 2L));
         pause(150);
         check(host.ends.get() == 2, "and ends the follow when it hides: " + host.ends.get());
+        // A change the host refused for the moment is tried again; what was given up on is in the log for good.
+        check(host.logs.stream().noneMatch(line -> line.contains("does not fit") || line.contains("too large")),
+              "nothing was given up on with the host: " + join(host.logs));
         plugin.stop();
         pause(200);
-        System.out.println(failed == 0 ? checks + " checks of the plugin passed" : failed + " of " + checks + " checks of the plugin failed");
-        System.exit(failed == 0 ? 0 : 1);
     }
 }

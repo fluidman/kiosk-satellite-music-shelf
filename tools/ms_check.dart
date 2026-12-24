@@ -150,16 +150,41 @@ Map<String, Object?> item(int i) => {
       'sv': i == 4 ? ['#5FD068', '#8CCBFF', '#B8B2AA'] : ['#8CCBFF'],
     };
 
-Map<String, Object> album(int i, {bool opening = false, int? height = 272}) => {
+/// The spine that is no item: the last of a page turns to the next, the first to the one before.
+Map<String, Object> turning(bool more) => {
+      if (more) 'more': true else 'back': true,
+      'uri': more ? 'shelf://more' : 'shelf://back',
+      'name': more ? 'More albums' : 'Previous albums', 'sub': '',
+      'gi': more ? 'mdi:chevron-right' : 'mdi:chevron-left', 'sv': <Object?>[],
+    };
+
+/// The line of the track list that is no track.
+Map<String, Object> line(bool more) => {
+      if (more) 'more': true else 'back': true,
+      'uri': more ? 'shelf://more' : 'shelf://back',
+      'title': more ? 'More tracks' : 'Previous tracks', 'dur': '',
+    };
+
+/// The tracks of a page, with the lines that turn where another page is.
+List<Object?> tracks({bool pages = false}) => [
+      if (pages) line(false),
+      for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'},
+      if (pages) line(true),
+    ];
+
+Map<String, Object> album(int i, {bool opening = false, int? height = 272, bool pages = false}) => {
       'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
       'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
       'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, if (height != null) 'h': height,
       if (opening) 'opening': true, 'loading': false, 'meta': '1999 · 12 tracks · 40 min',
-      'tracks': [
-        for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'}
+      'tracks': tracks(pages: pages),
+      'badge': 'Music Assistant', 'q': 'FLAC 24/96',
+      // The tracks in the order of the queue, as the plugin sends them beside the order of the item.
+      'qorder': [
+        {'n': 2, 'ord': 1, 'title': 'Track 2', 'dur': '3:02', 'uri': 'library://track/2'},
+        {'n': 1, 'ord': 2, 'title': 'Track 1', 'dur': '3:01', 'uri': 'library://track/1'},
       ],
-      'badge': 'Music Assistant', 'q': 'FLAC 24/96', 'queue': ['library://track/2', 'library://track/1'],
     };
 
 /// One drawing of the stage. data is what the plugin published, layout "short" or "medium". On a
@@ -209,8 +234,13 @@ void draw(Map template, Map<String, Object?> data, String layout, String playerS
       '${failed.isEmpty ? 'all worked out' : failed.join(' | ')}');
 }
 
-Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0}) => {
-      'albums': [for (var i = 0; i < 9; i++) item(i)],
+Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, bool pages = false}) => {
+      // A page with a spine that turns at each end, as every page but the first and the last has.
+      'albums': [
+        if (pages) turning(false),
+        for (var i = 0; i < (pages ? 2 : 9); i++) item(i),
+        if (pages) turning(true),
+      ],
       'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
       'radios': <Object?>[],
       'tab': tab, 'letter': '', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
@@ -230,6 +260,12 @@ void main(List<String> args) {
     draw(template, {'library': library(start: 4), 'album': album(8)}, layout, 'playing');
     draw(template, {'library': library(tab: 'playlists'), 'album': album(1)}, layout, 'playing');
     draw(template, {'library': library(tab: 'radios')}, layout, 'idle');
+    // A page between others, and a track list between other pages.
+    draw(template, {'library': library(pages: true, start: 1)}, layout, 'idle');
+    draw(template, {'library': library(pages: true)}, layout, 'playing');
+    draw(template, {'library': library(), 'album': album(4, pages: true)}, layout, 'playing');
+    draw(template, {'library': library(), 'album': album(7, pages: true)}, layout, 'playing', shuffled: true);
+    draw(template, {'library': library(), 'album': album(7, pages: true, opening: true)}, layout, 'paused', shuffled: true);
   }
   draw(template, {'library': null, 'album': null}, 'short', 'idle');
   draw(template, {'library': {'loading': true}, 'album': null}, 'short', 'idle');
@@ -250,6 +286,11 @@ void main(List<String> args) {
     draw(template, {'library': library()}, layout, 'idle', card: true, bare: true);
     draw(template, {'library': library(), 'album': album(4)}, layout, 'playing', card: true, bare: true);
   }
+
+  // Last, so that their values are the ones read off below: a page with a spine that turns at each
+  // end, and a track list with its lines, once in the order of the item and once in that of the queue.
+  draw(template, {'library': library(pages: true, start: 1), 'album': album(0, pages: true)}, 'medium', 'playing');
+  draw(template, {'library': library(pages: true, start: 1), 'album': album(7, pages: true)}, 'medium', 'playing', shuffled: true);
 
   // A few values as the view works them out, to read.
   stdout.writeln('$expressions expressions worked out.');
