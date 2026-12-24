@@ -193,7 +193,7 @@ Every release is tried on both of these before it is published.
 | Device | Kiosk Satellite | Status |
 | --- | --- | --- |
 | Echo Show 5 (1st gen), 788 × 394 dp | 2026.12.33 | 0.4.2 and 0.4.4 ran on it. 0.4.5 is not tried on a device yet. |
-| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it. 0.4.3 to 0.4.5 are not tried on a device yet. |
+| Lenovo Smart Display 10 | 2026.12.33 | 0.4.2 ran on it, and 0.4.5 as a card. 0.4.5 as a view is not tried on a device yet. |
 
 ## Commands
 
