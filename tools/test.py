@@ -23,6 +23,19 @@ manifest = json.loads((ROOT / 'kiosk-satellite-plugin.json').read_text(encoding=
 cp.validate_manifest(manifest)
 print('The manifest is valid')
 
+# The two badges at the top of the README: the release badge names the version, the build badge says
+# how the last build went.
+for name, wanted in (('badge-release.svg', f'RELEASE: V{manifest["version"]}'), ('badge-build.svg', None)):
+    badge = ROOT / 'docs' / name
+    if not badge.is_file():
+        raise SystemExit(f'Missing docs/{name}: run python tools/badge.py')
+    text = badge.read_text(encoding='utf-8')
+    if wanted and wanted not in text:
+        raise SystemExit(f'docs/{name} does not name version {manifest["version"]}: run python tools/badge.py')
+    if name == 'badge-build.svg' and 'BUILD: PASSING' not in text and 'BUILD: FAILING' not in text:
+        raise SystemExit('docs/badge-build.svg says neither PASSING nor FAILING: run python tools/badge.py --build success')
+print('The badges of the README name the version and how the build went')
+
 entry = manifest.get('entryClass')
 if entry:
     source = ROOT / 'src' / (entry.replace('.', '/') + '.java')

@@ -21,6 +21,9 @@ Checked without a device so far.
   old drawing `tools/icon.py` is gone.
 - **The README opens with the logo,** one for a dark design and one for a light one, and shows
   whichever the reader's design is.
+- **Badges for the release and the build stand at the top of the README,** in the size of those of
+  Kiosk Satellite's README. The install button stands once, in *Installation*. A Build workflow runs
+  the tests on every push and writes the build badge.
 
 ## [0.4.5] - 2026-12-24
 
