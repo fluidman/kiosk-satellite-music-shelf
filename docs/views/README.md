@@ -1,3 +1,10 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
+    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+  </picture>
+</div>
+
 # The views
 
 Music Shelf has two views, **Albums** and **Playlists**. Radio stations stand on the shelf as a

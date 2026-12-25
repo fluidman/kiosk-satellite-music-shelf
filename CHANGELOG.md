@@ -8,6 +8,10 @@ All notable changes to Music Shelf are documented here. The format follows
 
 ### Changed
 
+- An item that is out keeps its own spine at its left. A tap on it puts the item back and the music
+  goes on. The items after it stand to the right of the tracks in a row that scrolls. A tap on one
+  of them puts the open item back and pulls that one out. Before, an album showed up to two spines
+  before it and a cassette three after it, and neither scrolled.
 - The name on the label of a cassette is in a handwriting for a playlist of your own, and in print
   for one from a service. Kiosk Satellite draws this from the release after 2026.12.36 on. Older
   ones draw both in the font of the theme.
