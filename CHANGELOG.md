@@ -4,6 +4,30 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-25
+
+0.5.0 was tried on an Echo Show 5 (1st gen), where the cassette took more of the row than the screen
+has. Checked without a device since: `python tools/test.py`, `tools/ms_check.dart` and
+`tools/ms_render_test.dart`.
+
+### Fixed
+
+- **The cassette keeps its width.** It stands in a box, as a cover does. On an Echo Show 5 it was
+  wider than the room, so that the volume lay over its keys and the tracks, with **Shelf**, left the
+  screen. There is a way back again: a tap on the cassette's own spine puts it back, and **Shelf**
+  stops what plays and puts it back.
+
+### Changed
+
+- **Beside the cassette stand its own spine at its left** and its tracks at its right, with as many
+  as three more cassettes of the row after them. The tracks take what is left of the width.
+- The spines of playlists are wider than those of albums, for the cassette on them: 34 on a short
+  shelf and 44 on a tall one, where an album's are 26 and 36.
+- A playlist from a service has its **cover** in the cassette's label, where the lines start beside
+  it, and once more beside its name over the tracks. A playlist of the library's own has none. A
+  drawing cannot show a picture from the network, so the cover is a box over the drawing.
+- The template is 48.1 KB. It was 43.9 KB.
+
 ## [0.5.0] - 2026-12-25
 
 Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` and
@@ -38,8 +62,6 @@ Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` a
 
 ### Limits
 
-- A drawing cannot show a picture from the network, so the cassette has no cover. Its label is
-  writing.
 - The tape follows the track that plays: the plugin reads the player every four seconds, so a change
   of the track shows within four seconds.
 

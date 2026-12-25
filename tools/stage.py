@@ -140,11 +140,12 @@ def label(field, short, tall):
     return e(f'compact ? ({fits(*short)}) : ({fits(*tall)})')
 
 
-def spine(origin):
+def spine(origin, back=False):
     """One item on the shelf, as the operations of a drawing that repeats them over a row. origin is
     where its place in the whole row is counted from: "start" on the shelf, a number in the row of
     the item that is out. The symbol of the genre sits at the top, the title runs down from under
-    it, the artist ends above the colors of the services at the foot.
+    it, the artist ends above the colors of the services at the foot. back is the spine of the
+    playlist that is out itself, which stands beside its cassette: a tap on it puts it back.
 
     All but the symbol are drawn in a group turned a quarter clockwise and moved to the spine's
     place. In the group, x runs down the spine from its top and y across it from its right edge,
@@ -194,7 +195,8 @@ def spine(origin):
             # The whole spine opens the item and says how tall the shelf is. A spine that turns asks
             # for the next page of its row, or for the one before.
             {'type': 'hit', 'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'),
-             'tap': link('open', e(f"{turning} ? (item.more == true ? tab + '/more' : tab + '/back')"
+             'tap': link('open') if back else
+                    link('open', e(f"{turning} ? (item.more == true ? tab + '/more' : tab + '/back')"
                                    f" : tab + '/' + {place} + '/' + floor(box.h)"))},
         ]},
         # The genre, or the way the spine turns.
@@ -204,10 +206,10 @@ def spine(origin):
     ]
 
 
-def drawing(items, origin, width, **extra):
+def drawing(items, origin, width, back=False, **extra):
     """A drawing as wide as its row of spines, which repeats one spine over the items."""
     return {'type': 'vector', 'width': width, **extra,
-            'ops': [{'type': 'repeat', 'items': items, 'ops': spine(origin)}]}
+            'ops': [{'type': 'repeat', 'items': items, 'ops': spine(origin, back)}]}
 
 
 def shelf():
@@ -222,8 +224,9 @@ def shelf():
 def opened():
     """The item that is out, where its spine stood: up to the two spines before it, its cover, its
     tracks and controls, and the spines after it in a row that does not scroll. What does not fit
-    of that row leaves the screen. A playlist is a cassette, which is wider than a cover, so the
-    spines after it take less of the room and its tracks more."""
+    of that row leaves the screen. A playlist is a cassette: beside it stands its own spine,
+    a tap on which puts it back; its tracks take the room to the right of it, and beside them as
+    many more cassettes of the row as three, which leaves the tracks what is left."""
     after = drawing(e('slice(whole, ai + 1, ai + 41)'), 'ai + 1',
                     e('max(0, min(40, len(whole) - ai - 1) * step - 3)'))
     return {'type': 'stack', 'position': EVERYWHERE, 'visible': e('out'), 'children': [
@@ -231,12 +234,17 @@ def opened():
         {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
             drawing(e('slice(whole, max(0, ai - 2), ai)'), 'max(0, ai - 2)',
-                    e('max(0, min(ai, 2) * step - 3)'), visible=e('ai > 0')),
+                    e('max(0, min(ai, 2) * step - 3)'), visible=e('ai > 0 && !cassette')),
+            # The spine of the playlist that is out, beside its cassette.
+            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('spineW'), back=True, visible=e('cassette')),
             {**card(), 'visible': e('!cassette')},
             {**cassette(), 'visible': e('cassette')},
             details(),
             {'type': 'row', 'flex': 4, 'align': 'stretch', 'visible': e('!cassette'), 'children': [after]},
-            {'type': 'row', 'flex': 1, 'align': 'stretch', 'visible': e('cassette'), 'children': [after]},
+            # Beside the tracks of a cassette stand as many more cassettes of the row as three, as
+            # wide as they are: the tracks take what is left.
+            drawing(e('slice(whole, ai + 1, ai + 4)'), 'ai + 1', e('min(3, len(whole) - ai - 1) * step - 3'),
+                    visible=e('cassette && ai < len(whole) - 1')),
         ]},
     ]}
 
@@ -471,7 +479,8 @@ def cassette():
     hubs turn, the one with less tape faster, and the tape winds from the left reel to the right one
     as the playlist goes on; put back, it winds back to its start. The cassette unfolds from the
     width of its spine as a cover does. Mute and the volume stand under it. The drawing is Music
-    Shelf's own, after the idea of a cassette."""
+    Shelf's own, after the idea of a cassette. Where the playlist comes from a service, its cover
+    stands at the left of the label, as the picture on the paper in a cassette's case."""
     wide, high = 420, 268
     ink = '#1D1B18'
     fg = e("data.album.fg ?? '#17120f'")
@@ -502,17 +511,19 @@ def cassette():
         # The label: the name, where the playlist comes from and how long it is, and the band.
         {'type': 'rect', 'x': 16, 'y': 16, 'w': wide - 32, 'h': 186, 'r': 6, 'fill': '#EFE9DA',
          'stroke': 'rgba(0, 0, 0, .35)', 'width': 1},
-        # The name is cut where the label ends, as a name on a cassette is: smaller first.
-        {'type': 'group', 'clip': {'x': 30, 'y': 22, 'w': 360, 'h': 32}, 'ops': [
-            {'type': 'text', 'x': 30, 'y': 38, 'baseline': 'middle', 'weight': 'bold', 'fill': ink,
-             'text': e(f"len({name}) > 40 ? slice({name}, 0, 38) + '\u2026' : {name}"),
-             'size': e(f'len({name}) > 32 ? 16 : 20')}]},
-        {'type': 'line', 'x1': 30, 'y1': 58, 'x2': wide - 30, 'y2': 58, 'stroke': '#C9C2B2', 'width': 1},
-        {'type': 'group', 'clip': {'x': 30, 'y': 60, 'w': 360, 'h': 22}, 'ops': [
-            {'type': 'text', 'x': 30, 'y': 71, 'baseline': 'middle', 'fill': '#3C3833',
-             'text': e("len(line) > 46 ? slice(line, 0, 45) + '\u2026' : line"),
-             'size': e('len(line) > 40 ? 12 : 13.5')}]},
-        {'type': 'line', 'x1': 30, 'y1': 84, 'x2': wide - 30, 'y2': 84, 'stroke': '#C9C2B2', 'width': 1},
+        # The name is cut where the label ends, as a name on a cassette is: smaller first. Where the
+        # cover of a playlist from a service stands at the left of the label, the lines start beside
+        # it, and are cut sooner.
+        {'type': 'group', 'clip': {'x': e('textX'), 'y': 22, 'w': e(f'{wide} - textX - 30'), 'h': 32}, 'ops': [
+            {'type': 'text', 'x': e('textX'), 'y': 38, 'baseline': 'middle', 'weight': 'bold', 'fill': ink,
+             'text': e(f"len({name}) > (cover ? 32 : 40) ? slice({name}, 0, cover ? 30 : 38) + '\u2026' : {name}"),
+             'size': e(f'len({name}) > (cover ? 25 : 32) ? 16 : 20')}]},
+        {'type': 'line', 'x1': e('textX'), 'y1': 58, 'x2': wide - 30, 'y2': 58, 'stroke': '#C9C2B2', 'width': 1},
+        {'type': 'group', 'clip': {'x': e('textX'), 'y': 60, 'w': e(f'{wide} - textX - 30'), 'h': 22}, 'ops': [
+            {'type': 'text', 'x': e('textX'), 'y': 71, 'baseline': 'middle', 'fill': '#3C3833',
+             'text': e("len(caption) > (cover ? 37 : 46) ? slice(caption, 0, cover ? 36 : 45) + '\u2026' : caption"),
+             'size': e('len(caption) > (cover ? 32 : 40) ? 12 : 13.5')}]},
+        {'type': 'line', 'x1': e('textX'), 'y1': 84, 'x2': wide - 30, 'y2': 84, 'stroke': '#C9C2B2', 'width': 1},
         {'type': 'rect', 'x': 16, 'y': 85, 'w': wide - 32, 'h': 80, 'fill': band},
         {'type': 'text', 'x': 44, 'y': 125, 'text': 'A', 'size': 26, 'weight': 'semibold', 'align': 'center',
          'baseline': 'middle', 'fill': fg},
@@ -559,28 +570,40 @@ def cassette():
                                             (e("playing ? 'mdi:pause' : 'mdi:play'"), 'pause'),
                                             ('mdi:skip-next', 'next'), ('mdi:shuffle', 'shuffle')]):
         ops += key(at, symbol, command)
-    return {'type': 'column', 'width': e('opening ? spineW : cassetteW'), 'animate': 450, 'align': 'stretch',
-            'children': [
+    return {'type': 'box', 'width': e('opening ? spineW : cassetteW'), 'animate': 450,
+            'child': {'type': 'column', 'align': 'stretch', 'children': [
                 {'type': 'spacer'},
-                {'type': 'vector', 'width': e('opening ? spineW : cassetteW'),
-                 'height': e('(opening ? spineW : cassetteW) * ' + str(high / wide)),
-                 'view_box': [wide, high], 'fit': 'contain', 'ops': ops,
-                 'let': {'line': e("upper(label + (data.album.q != null ? '  \u00b7  ' + data.album.q : '')"
-                                         " + '  \u00b7  ' + (data.album.meta ?? ''))")},
-                 'channels': {
-                     # Where the tape stands: where the playlist is, and back at its start when it is
-                     # put back. A reel with little tape turns faster than one with much.
-                     'tape': {'follow': e('side'), 'duration': 1200},
-                     'slow_left': {'to': -360, 'period': 3600, 'while': e('playing && half')},
-                     'fast_left': {'to': -360, 'period': 2000, 'while': e('playing && !half')},
-                     'fast_right': {'to': -360, 'period': 2000, 'while': e('playing && half')},
-                     'slow_right': {'to': -360, 'period': 3600, 'while': e('playing && !half')},
-                 }},
+                # The drawing, and over its label the cover of a playlist from a service. Only a stack
+                # stands one over the other. unfolded is how wide the cassette is while it unfolds,
+                # and textX where the lines of the label start.
+                {'type': 'stack', 'let': {'unfolded': e('opening ? spineW : cassetteW'),
+                                          'textX': e('cover ? 96 : 30')},
+                 'width': e('unfolded'), 'height': e('unfolded * 268 / 420'), 'children': [
+                    {'type': 'vector', 'width': e('unfolded'), 'height': e('unfolded * 268 / 420'),
+                     'view_box': [wide, high], 'fit': 'contain', 'ops': ops,
+                     'let': {'caption': e("upper(label + (data.album.q != null ? '  \u00b7  ' + data.album.q : '')"
+                                             " + '  \u00b7  ' + (data.album.meta ?? ''))")},
+                     'channels': {
+                         # Where the tape stands: where the playlist is, and back at its start when it
+                         # is put back. A reel with little tape turns faster than one with much.
+                         'tape': {'follow': e('side'), 'duration': 1200},
+                         'slow_left': {'to': -360, 'period': 3600, 'while': e('playing && half')},
+                         'fast_left': {'to': -360, 'period': 2000, 'while': e('playing && !half')},
+                         'fast_right': {'to': -360, 'period': 2000, 'while': e('playing && half')},
+                         'slow_right': {'to': -360, 'period': 3600, 'while': e('playing && !half')},
+                     }},
+                    # The cover, set into the label above the band. It comes with the tracks.
+                    {'type': 'box', 'visible': e('cover'), 'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
+                     'padding': e('[unfolded * 27 / 420, unfolded * 26 / 420]'),
+                     'child': {'type': 'box', 'width': e('unfolded * 56 / 420'), 'height': e('unfolded * 56 / 420'),
+                               'radius': e('unfolded * 4 / 420'), 'clip': True,
+                               'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}}},
+                ]},
                 # Mute and the volume come under the cassette while it unfolds.
                 {'type': 'box', 'padding': e('compact ? [10, 4] : [16, 10]'),
                  'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
                 {'type': 'spacer'},
-            ]}
+            ]}}
 
 
 def reel(cx, pack, turn):
@@ -619,10 +642,19 @@ def details():
                           'weight': 'semibold', 'spacing': 1.5, 'color': c('ink')},
                      ]}},
                 ]},
-                {'type': 'text', 'text': e("data.album.name ?? ''"), 'size': e('compact ? 20 : 40'),
-                 'weight': 'bold', 'color': c('strong'), 'max_lines': 1},
-                {'type': 'text', 'text': e("data.album.sub ?? ''"), 'size': e('compact ? 15 : 24'),
-                 'weight': 'medium', 'color': c('accent'), 'max_lines': 1},
+                # A playlist from a service shows its cover beside its name, as the paper in a
+                # cassette's case does. One of the library's own has none to show.
+                {'type': 'row', 'align': 'center', 'gap': e('compact ? 10 : 16'), 'children': [
+                    {'type': 'box', 'visible': e('cover'), 'width': e('compact ? 52 : 88'),
+                     'height': e('compact ? 52 : 88'), 'radius': e('compact ? 6 : 10'), 'clip': True,
+                     'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}},
+                    {'type': 'column', 'flex': 1, 'gap': e('compact ? 4 : 12'), 'children': [
+                        {'type': 'text', 'text': e("data.album.name ?? ''"), 'size': e('compact ? 20 : 40'),
+                         'weight': 'bold', 'color': c('strong'), 'max_lines': 1},
+                        {'type': 'text', 'text': e("data.album.sub ?? ''"), 'size': e('compact ? 15 : 24'),
+                         'weight': 'medium', 'color': c('accent'), 'max_lines': 1},
+                    ]},
+                ]},
                 # Where the track is, with the times on both sides. Drag to seek.
                 {'type': 'row', 'visible': e('hasPlayer && here'), 'align': 'center', 'gap': 8,
                  'children': [
@@ -685,7 +717,8 @@ def build():
             'whoName': e("chrome && len(name(who)) > 14 ? slice(name(who), 0, 13) + '\u2026' : name(who)"),
             'debug': e('config.debug == true || data.library.debug == true'),
             'bar': e('compact ? 44 : 60'),
-            'spineW': e('compact ? 26 : 36'),
+            'spineW': e("compact ? ((data.library.tab ?? 'albums') == 'playlists' ? 34 : 26)"
+                        " : ((data.library.tab ?? 'albums') == 'playlists' ? 44 : 36)"),
             # From one spine to the next, with the gap between them.
             'step': e('spineW + 3'),
             'pad': e('compact ? 10 : 16'),
@@ -784,6 +817,9 @@ def build():
             'dim': e('cassette ? alpha(data.album.fg ?? muted, .72) : muted'),
             'rule': e('cassette ? alpha(data.album.fg ?? ink, .16) : line'),
             'accent': e(f"cassette ? (data.album.ac ?? '{ACCENT}') : '{ACCENT}'"),
+            # A playlist the user made is in the library itself; one from a service has a cover.
+            'own': e("cassette && contains(data.album.uri ?? '', 'library://')"),
+            'cover': e('cassette && !own && data.album.img != null'),
         },
         'children': [
             {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
