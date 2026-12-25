@@ -34,6 +34,9 @@ Swipe along the shelf to scroll. A page holds up to 200 spines, and a row up to 
 row has more than one page, its last spine says **More albums** or **More playlists** and turns to
 the next page. The first spine of every page but the first says **Previous** and turns back.
 
+After the last spine of a row, its first spines stand again: as many as a screen holds, and every
+item once more at most. The shelf has no end that way. A tap on one of them opens the item.
+
 A spine shows a symbol at the top, the title under it, a second line at the foot and up to two
 narrow bars in the colours of the services the item is on. On an album the second line is the
 artist, on a playlist its owner. A text that is too long for the spine is cut with an ellipsis.

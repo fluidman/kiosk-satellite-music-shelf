@@ -6,6 +6,12 @@ All notable changes to Music Shelf are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- After the last spine of a row, its first spines stand again, as many as a screen holds, so that
+  the shelf has no end. The row to the right of an item that is out goes round once: after the
+  last item, the first ones follow up to the open one.
+
 ### Changed
 
 - An item that is out keeps its own spine at its left. A tap on it puts the item back and the music
