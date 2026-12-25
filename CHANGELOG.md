@@ -16,7 +16,7 @@ Seen on an Echo Show 5 (1st gen) through the live view of the remote, and checke
   still, and the progress and the track that plays were missing. The plugin tells now whether the
   player plays the playlist that is out, by the track that plays; the view shows the progress and the
   track, and winds the tape. A cassette that comes out while its playlist plays already is left alone
-  there too.
+  there too, and **Shelf** stops it.
 - **Mute and the volume show under every cassette.** Where the playlist's writing is dark they were
   dark on the dark stage. They stand on a strip in the playlist's color, as the band of its label.
 - **The cover in a cassette's label shows for the playlists a service made.** Every playlist is in
