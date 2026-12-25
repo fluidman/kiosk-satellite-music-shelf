@@ -14,7 +14,7 @@
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
 
-<img src="docs/playlist-out.png" alt="A playlist pulled out as a cassette, on an Echo Show 5" width="788">
+<img src="docs/preview.gif" alt="Music Shelf on an Echo Show 5: the shelf of playlists, a cassette pulled out and playing" width="788">
 
 </div>
 
@@ -37,7 +37,8 @@ a search.
 Music Shelf was written with the help of AI. Every release is thoroughly tested on an Echo Show 5
 (1st gen) and a Lenovo Smart Display 10.
 
-<img src="docs/cassette-tall-shelf.png" alt="The light look, on a Lenovo Smart Display 10" width="788">
+More screenshots, the shelf and an item playing in both looks: [Albums](docs/views/albums.md) and
+[Playlists](docs/views/playlists.md).
 
 ## Requirements
 
