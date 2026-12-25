@@ -478,7 +478,8 @@ def cassette():
     over a band in its color, a window with two reels, and four keys. While the playlist plays the
     hubs turn, the one with less tape faster, and the tape winds from the left reel to the right one
     as the playlist goes on; put back, it winds back to its start. The cassette unfolds from the
-    width of its spine as a cover does. Mute and the volume stand under it. The drawing is Music
+    width of its spine as a cover does. Mute and the volume stand under it, on a strip in the
+    playlist's color. The drawing is Music
     Shelf's own, after the idea of a cassette. Where the playlist comes from a service, its cover
     stands at the left of the label, as the picture on the paper in a cassette's case."""
     wide, high = 420, 268
@@ -599,8 +600,12 @@ def cassette():
                                'radius': e('unfolded * 4 / 420'), 'clip': True,
                                'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}}},
                 ]},
-                # Mute and the volume come under the cassette while it unfolds.
-                {'type': 'box', 'padding': e('compact ? [10, 4] : [16, 10]'),
+                # Mute and the volume stand under the cassette, on a strip in the playlist's color like
+                # the band of its label: the stage under the cassette is dark, where the playlist's
+                # writing would not show. They come while it unfolds.
+                {'type': 'box', 'radius': 999, 'fill': e("data.album.bg ?? panel"),
+                 'margin': e('[0, (opening ? spineW : cassetteW) * 16 / 420]'),
+                 'padding': e('compact ? [4, 10] : [6, 14]'),
                  'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
                 {'type': 'spacer'},
             ]}}
@@ -648,7 +653,7 @@ def details():
                     {'type': 'box', 'visible': e('cover'), 'width': e('compact ? 52 : 88'),
                      'height': e('compact ? 52 : 88'), 'radius': e('compact ? 6 : 10'), 'clip': True,
                      'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}},
-                    {'type': 'column', 'flex': 1, 'gap': e('compact ? 4 : 12'), 'children': [
+                    {'type': 'column', 'flex': 1, 'align': 'stretch', 'gap': e('compact ? 4 : 12'), 'children': [
                         {'type': 'text', 'text': e("data.album.name ?? ''"), 'size': e('compact ? 20 : 40'),
                          'weight': 'bold', 'color': c('strong'), 'max_lines': 1},
                         {'type': 'text', 'text': e("data.album.sub ?? ''"), 'size': e('compact ? 15 : 24'),
@@ -769,7 +774,9 @@ def build():
                       " && slice(data.album.name ?? '', 0, len(" + who + "media_album_name') ?? 0))"
                       " == (" + who + "media_album_name') ?? ''))"
                       " || " + who + "media_playlist') == data.album.name"
-                      " || " + who + "media_channel') == data.album.name)"),
+                      " || " + who + "media_channel') == data.album.name"
+                      # A playlist is not named by every player's entity: the plugin says whether it plays.
+                      " || data.album.plays == true)"),
             # With shuffle on, the tracks stand in the order the queue plays them, which the plugin
             # sends once more beside the order of the item.
             'numbered': e('shuffled && here && len(data.album.qorder ?? []) > 0'),

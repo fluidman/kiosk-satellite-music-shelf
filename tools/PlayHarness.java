@@ -780,6 +780,24 @@ public final class PlayHarness {
         check(host.services.isEmpty(), "a cassette that plays already is left alone, got " + host.services);
         check(((Number) album().get("before")).longValue() == 450L,
               "the tape stands behind the first track of the queue, got " + album().get("before"));
+        // Not every Music Assistant names the playlist in the player's entity, and the entity names a
+        // track with the instance of its provider. The track that plays says it then.
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1",
+                "media_album_name", "Chillhop Essentials", "media_content_id", "library--Ab12Cd34://track/3"));
+        ask("open", "playlists", String.valueOf(place(playlists, "Playlist 4")));
+        pause(1500);
+        check(host.services.isEmpty(), "a cassette whose track plays is left alone, got " + host.services);
+        check(Boolean.TRUE.equals(album().get("plays")) && ((Number) album().get("before")).longValue() == 651L,
+              "the view is told that the playlist plays, and the tape stands behind two tracks of the queue: "
+              + album().get("plays") + ", " + album().get("before"));
+        host.services.clear();
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1",
+                "media_album_name", "Another Album", "media_content_id", "library://track/9000"));
+        ask("open", "playlists", String.valueOf(place(playlists, "Playlist 5")));
+        pause(1500);
+        check(host.services.contains("play_media {media_content_id=library://playlist/5, media_content_type=music}"),
+              "a cassette whose playlist does not play is started, got " + host.services);
+        host.services.clear();
         plugin.execute("close", map());
 
         // An item nobody plays goes back by itself. One that plays stays out.

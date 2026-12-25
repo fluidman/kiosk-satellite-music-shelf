@@ -4,6 +4,24 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-25
+
+Seen on an Echo Show 5 (1st gen) through the live view of the remote, and checked without a device:
+`python tools/test.py`, `tools/ms_check.dart` and `tools/ms_render_test.dart`.
+
+### Fixed
+
+- **The tape of a cassette follows its playlist.** Not every Music Assistant names the playlist in the
+  player's entity, and the entity names a track with the instance of its provider. So the tape stood
+  still, and the progress and the track that plays were missing. The plugin tells now whether the
+  player plays the playlist that is out, by the track that plays; the view shows the progress and the
+  track, and winds the tape. A cassette that comes out while its playlist plays already is left alone
+  there too.
+- **Mute and the volume show under every cassette.** Where the playlist's writing is dark they were
+  dark on the dark stage. They stand on a strip in the playlist's color, as the band of its label.
+- The name of the item that is out starts at the left again, over its tracks.
+- The template is 48.3 KB.
+
 ## [0.5.1] - 2026-12-25
 
 0.5.0 was tried on an Echo Show 5 (1st gen), where the cassette took more of the row than the screen

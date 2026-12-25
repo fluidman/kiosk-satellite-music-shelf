@@ -82,7 +82,8 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   and left alone while it plays already. The cassette's label names the playlist over a band in the
   playlist's colors, and says how many tracks it has and how long it is, as the length of a tape: C60,
   C90 or C120. A playlist from a service has its cover at the left of its label. The cassette's keys
-  are previous, play or pause, next and shuffle; mute and the volume stand under it. While the
+  are previous, play or pause, next and shuffle; mute and the volume stand under it, on a strip in the
+  playlist's color. While the
   playlist plays the reels turn, the one with less tape faster, and the tape winds from the left reel
   to the right one as the playlist goes on, in the order the player plays it. Put back, the cassette
   winds back to its start. Its own spine stays at its left; a tap on it puts it back. At its right the
@@ -258,7 +259,9 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   queue for the shuffled order. While a playlist is out it reads the player's entity every four
   seconds, so that the tape of the cassette stands where the playlist is: the plugin says how long
   the tape is and how far the tracks before the one that plays reach, and the view adds how far
-  that track has got.
+  that track has got. Not every Music Assistant names the playlist in the player's entity, and the
+  entity names a track with the instance of its provider, so the plugin tells whether the player
+  plays the playlist by the track that plays, and publishes it as `plays`.
 - Every control of the view is a dashboard link to one of the plugin's commands. So the plugin knows
   when the item was last touched, and it puts it back when nobody touched it for a while.
 - `tools/stage.py` writes the stage, with the template blocks of Kiosk Satellite, to
@@ -279,7 +282,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 116 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 119 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 

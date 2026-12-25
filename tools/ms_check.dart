@@ -291,6 +291,12 @@ void main(List<String> args) {
         'idle');
     draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'London Grammar', own: false)},
         layout, 'playing', plays: 'London Grammar');
+    // The entity of a player does not name a playlist on every Music Assistant: the plugin says then
+    // whether it plays, and the entity names the track with the instance of its provider.
+    draw(template, {'library': library(tab: 'playlists'), 'album': {...album(1, tab: 'playlists', name: 'Playlist 1'), 'plays': true}},
+        layout, 'playing');
+    draw(template, {'library': library(tab: 'playlists'), 'album': {...album(1, tab: 'playlists', name: 'Playlist 1'), 'plays': false}},
+        layout, 'idle');
     draw(template, {'library': library(tab: 'radios')}, layout, 'idle');
     // A page between others, and a track list between other pages.
     draw(template, {'library': library(pages: true, start: 1)}, layout, 'idle');
