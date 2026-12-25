@@ -6,52 +6,8 @@ All notable changes to Music Shelf are documented here. The format follows
 
 ## [0.5.2] - 2026-12-25
 
-Seen on an Echo Show 5 (1st gen) through the live view of the remote, and checked without a device:
+Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10. Checked without a device:
 `python tools/test.py`, `tools/ms_check.dart` and `tools/ms_render_test.dart`.
-
-### Fixed
-
-- **The tape of a cassette follows its playlist.** Not every Music Assistant names the playlist in the
-  player's entity, and the entity names a track by the id its provider gives it. So the tape stood
-  still, and the progress and the track that plays were missing. The plugin tells now whether the
-  player plays the playlist that is out, by the track that plays; the view shows the progress and the
-  track, and winds the tape. A cassette that comes out while its playlist plays already is left alone
-  there too, and **Shelf** stops it.
-- **Mute and the volume show under every cassette.** Where the playlist's writing is dark they were
-  dark on the dark stage. They stand on a strip in the playlist's color, as the band of its label.
-- **The cover in a cassette's label shows for the playlists a service made.** Every playlist is in
-  the library, so none was told apart before. The plugin tells them by their owner now.
-- The name of the item that is out starts at the left again, over its tracks.
-- The template is 48.3 KB.
-
-## [0.5.1] - 2026-12-25
-
-0.5.0 was tried on an Echo Show 5 (1st gen), where the cassette took more of the row than the screen
-has. Checked without a device since: `python tools/test.py`, `tools/ms_check.dart` and
-`tools/ms_render_test.dart`.
-
-### Fixed
-
-- **The cassette keeps its width.** It stands in a box, as a cover does. On an Echo Show 5 it was
-  wider than the room, so that the volume lay over its keys and the tracks, with **Shelf**, left the
-  screen. There is a way back again: a tap on the cassette's own spine puts it back, and **Shelf**
-  stops what plays and puts it back.
-
-### Changed
-
-- **Beside the cassette stand its own spine at its left** and its tracks at its right, with as many
-  as three more cassettes of the row after them. The tracks take what is left of the width.
-- The spines of playlists are wider than those of albums, for the cassette on them: 34 on a short
-  shelf and 44 on a tall one, where an album's are 26 and 36.
-- A playlist from a service has its **cover** in the cassette's label, where the lines start beside
-  it, and once more beside its name over the tracks. A playlist of the library's own has none. A
-  drawing cannot show a picture from the network, so the cover is a box over the drawing.
-- The template is 48.1 KB. It was 43.9 KB.
-
-## [0.5.0] - 2026-12-25
-
-Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` and
-`tools/ms_render_test.dart`.
 
 ### Added
 
@@ -63,7 +19,8 @@ Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` a
   keys previous, play or pause, next and shuffle. While the playlist plays the hubs turn, the one
   with less tape faster, and the tape winds from the left reel to the right one as the playlist goes
   on, in the order the player plays it; put back, the cassette winds back to its start. Mute and the
-  volume stand under it, and the tracks beside it on a card in the playlist's colors.
+  volume stand under it, on a strip in the playlist's color, as the band of its label, so they show
+  under every cassette; and the tracks stand beside it on a card in the playlist's colors.
 - The readings of the **Show readings** setting say whether a cassette is out, how wide it is and
   where its tape stands.
 
@@ -71,19 +28,33 @@ Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` a
 
 - **A playlist that comes out plays at once.** An album still only opens by a tap on its spine. The
   playlist is started when the player plays something else or nothing, gone on with where it was
-  paused, and left alone while it plays already. The same goes for `open/playlists/<place>/<height>`
-  from a gesture or from Home Assistant.
+  paused, and left alone while it plays already. **Shelf** stops it and puts it back, as it does with
+  an album. The same goes for `open/playlists/<place>/<height>` from a gesture or from Home Assistant.
+- **The cassette stands between its spine and its tracks.** It stands in a box, as a cover does, so
+  it keeps its width: it is as wide as the shelf is tall allows, and on a tall shelf it is narrower
+  than that, so that its tracks keep their room beside it. Its own spine stays at its left, and a tap
+  on it puts the cassette back. At its right stand its name, the progress and its tracks, and after
+  them as many as three more cassettes of the row; the tracks take what is left of the width.
+- The spines of playlists are wider than those of albums, for the cassette on them: 34 on a short
+  shelf and 44 on a tall one, where an album's are 26 and 36.
+- A playlist from a service has its **cover** at the left of the cassette's label, where the lines
+  start beside it, and once more beside its name over the tracks. A playlist a person made has none.
+  Every playlist is in the library, so the plugin tells the two apart by the owner of the playlist.
+  A drawing cannot show a picture from the network, so the cover is a box over the drawing.
 - While a playlist is out the plugin reads the player's entity every four seconds, to follow the
-  track that plays for the tape. For an album it reads it only when a control is used.
-- The cassette is as wide as the shelf is tall allows, and on a tall shelf it is narrower than that,
-  so that its tracks keep their room beside it. The spines after it take less of the room than they
-  do beside an album.
-- The template is 43.9 KB. It was 31.7 KB. A card's template may be 64 KB.
+  track that plays for the tape. For an album it reads it only when a control is used. Not every
+  Music Assistant names the playlist in the player's entity, and the entity names a track by the id
+  its provider gives it, where Music Assistant names it `library://track/<item>`: so the plugin
+  tells whether the player plays the playlist that is out by the track that plays, by its URI or by
+  that id, and publishes it as `plays`.
+- The template is 48.3 KB. It was 31.7 KB. A card's template may be 64 KB.
 
 ### Limits
 
 - The tape follows the track that plays: the plugin reads the player every four seconds, so a change
   of the track shows within four seconds.
+- A playlist another person made counts as that person's own, as its owner is not a service: it has
+  no cover in the cassette's label.
 
 ## [0.4.7] - 2026-12-24
 

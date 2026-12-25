@@ -14,7 +14,7 @@
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
 
-<img src="docs/playlist-out.png" alt="Music Shelf on an Echo Show 5: a playlist that is out, with its cover, its tracks and the playback controls" width="788">
+<img src="docs/playlist-out.png" alt="Music Shelf on an Echo Show 5: a playlist that is out as a cassette, with its cover, its tracks and the playback controls" width="788">
 
 [What it does](#what-it-does) · [Roadmap](#roadmap) · [Installation](#installation) · [Set up](#set-up) · [Your privacy](#your-privacy) · [Tested devices](#tested-devices) · [Support](#support)
 
@@ -24,16 +24,18 @@ A [Kiosk Satellite](https://kiosksatellite.com) plugin that shows the albums, pl
 stations of your [Music Assistant](https://www.music-assistant.io) library as spines on a shelf that
 fills the screen. Swipe along the shelf, or choose a letter to jump to the artists under it. Tap a spine
 and the item comes out where it stood: its cover unfolds, with its tracks and the playback controls
-beside it. Tap a track and the album plays from there, on the speaker of that room.
+beside it. Tap a track and the album plays from there, on the speaker of that room. A playlist comes
+out as a cassette, and plays at once.
 
 > [!NOTE]
 > This plugin was written with the assistance of an AI coding assistant (ZCode). Every change goes
 > through the plugin's test suite, and every release is tried on an Echo Show 5 (1st gen) and on a
 > Lenovo Smart Display 10 before it is published. See [Tested devices](#tested-devices).
 
-**Status:** the view for albums is finished for now: CDs on a shelf. It runs on an Echo Show 5
-(1st gen) and on a Lenovo Smart Display 10. The other kinds of library follow, each with a look of
-its own and a major release of its own. See [Roadmap](#roadmap).
+**Status:** albums and playlists are there, each with a look of its own: CDs on a shelf, and
+cassettes in a rack. It runs on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10. The other
+kinds of library follow, each with a look of its own and a major release of its own. See
+[Roadmap](#roadmap).
 
 ## Requirements
 
@@ -53,7 +55,7 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   index alone. A library of any size stands on pages: the last spine of a page, **More albums**, brings
   the next page, which begins with **Previous albums**. The letter index reaches through the whole library.
 
-  <img src="docs/shelf.png" alt="The playlists of a library as spines on the shelf, on an Echo Show 5" width="788">
+  <img src="docs/shelf.png" alt="The playlists of a library as cassettes on the shelf, on an Echo Show 5" width="788">
 - **A spine** is read from the top down: a small symbol that tells the item's genre at its head, its
   title under it, and near the foot its artist over the colors of up to two services the item is on.
   Light blue is Music Assistant's library, green is Spotify, grey is local files. Albums stand by
@@ -90,6 +92,8 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   tracks stand on a card in the playlist's colors, with the cover of a playlist from a service beside
   its name, and as many as three more cassettes of the row after them. The cassette is as wide as the
   shelf is tall allows.
+
+  <img src="docs/cassette-tall-shelf.png" alt="A playlist that is out as a cassette on a Lenovo Smart Display 10, in the light look" width="788">
 - **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
 - **Playing:** the play button pauses what plays, goes on with the album where it was paused, and
   starts the album when the player plays something else or nothing. Previous and next skip within the
@@ -327,7 +331,8 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
   the drawing, in a stack with it, placed by the padding of the stack's child.
 - The text of a drawing is never cut with an ellipsis and does not wrap. So the name on a cassette
   is counted in characters: smaller from 33, cut with an ellipsis from 41; beside a cover, from 26
-  and 33.
+  and 33. The line under it, which says where the playlist comes from and how long it is: smaller
+  from 41, cut from 47; beside a cover, from 33 and 38.
 - A scroll keeps its position while the template is redrawn, and starts over when it is hidden and shown
   again. Only content narrower than the screen brings it back to its start. So after a jump the plugin
   shows four spines first and the rest of the row a moment later, the shelf stays under the item that
