@@ -321,7 +321,7 @@ public final class PlayHarness {
                 for (int i = offset + 1; i <= Math.min(offset + limit, count); i++) {
                     out.add(map("name", "Track " + i, "duration", 200 + i, "uri", "library://track/" + i,
                                 "provider_mappings", Arrays.asList(
-                                    map("provider_domain", "spotify--someone", "audio_format",
+                                    map("provider_domain", "spotify--someone", "item_id", "sp" + i, "audio_format",
                                         map("content_type", "audio/mpeg", "bit_rate", 320000)),
                                     map("provider_domain", "local", "audio_format",
                                         map("content_type", "audio/flac", "bit_depth", 16, "sample_rate", 44100)))));
@@ -783,9 +783,9 @@ public final class PlayHarness {
         check(((Number) album().get("before")).longValue() == 450L,
               "the tape stands behind the first track of the queue, got " + album().get("before"));
         // Not every Music Assistant names the playlist in the player's entity, and the entity names a
-        // track with the instance of its provider. The track that plays says it then.
+        // track by the id its provider gives it, with the instance of that provider. The track says it then.
         host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1",
-                "media_album_name", "Chillhop Essentials", "media_content_id", "library--Ab12Cd34://track/3"));
+                "media_album_name", "Chillhop Essentials", "media_content_id", "spotify--CVoeqSu6://track/sp3"));
         ask("open", "playlists", String.valueOf(place(playlists, "Playlist 4")));
         pause(1500);
         check(host.services.isEmpty(), "a cassette whose track plays is left alone, got " + host.services);

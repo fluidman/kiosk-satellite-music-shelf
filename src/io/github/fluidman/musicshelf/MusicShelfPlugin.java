@@ -248,6 +248,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private final List<String> queueUris = new ArrayList<>();
     /** How long each track of the item that is out is, by its URI. */
     private final Map<String, Long> trackLengths = new HashMap<>();
+    /** The ids the providers give the tracks of the item that is out, by the tracks' URIs as Music Assistant names them. */
+    private final Map<String, Set<String>> trackIds = new HashMap<>();
     /**
      * Where the tape of a playlist that is out stands: the seconds of its tracks before the one that
      * plays, in the order the player plays them.
@@ -1197,13 +1199,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
             if (queueUris.isEmpty() || queueDropped) {
                 for (Map<String, Object> track : allTracks) {
                     if (found) break;
-                    found = now.equals(plain(text(track.get("uri"))));
+                    found = sameTrack(text(track.get("uri")), now);
                     if (!found) stood += length(text(track.get("uri")));
                 }
             } else {
                 for (String uri : queueUris) {
                     if (found) break;
-                    found = now.equals(plain(uri));
+                    found = sameTrack(uri, now);
                     if (!found) stood += length(uri);
                 }
             }
@@ -1239,6 +1241,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         trackSeconds = 0;
         trackMappings.clear();
         trackLengths.clear();
+        trackIds.clear();
         readTracks(out, ticket, 0, true);
     }
 
@@ -1290,10 +1293,22 @@ public final class MusicShelfPlugin implements KioskPlugin {
             line.put("dur", clock(length));
             line.put("uri", text(track.get("uri")));
             allTracks.add(line);
-            // Which services the item is on, and its best copy, are named by its tracks. The first tracks say enough.
-            if (first && track.get("provider_mappings") instanceof List) {
+            if (track.get("provider_mappings") instanceof List) {
                 for (Object mapping : (List<?>) track.get("provider_mappings")) {
-                    if (trackMappings.size() < TRACK_PAGE) trackMappings.add(mapping);
+                    if (!(mapping instanceof Map)) continue;
+                    // The id its provider gives the track, as the player's entity names the track that plays.
+                    String id = text(((Map<?, ?>) mapping).get("item_id"));
+                    if (!id.isEmpty()) {
+                        Set<String> ids = trackIds.get(text(track.get("uri")));
+                        if (ids == null) {
+                            ids = new LinkedHashSet<>();
+                            trackIds.put(text(track.get("uri")), ids);
+                        }
+                        ids.add(id);
+                    }
+                    // Which services the item is on, and its best copy, are named by its tracks. The
+                    // first tracks say enough.
+                    if (first && trackMappings.size() < TRACK_PAGE) trackMappings.add(mapping);
                 }
             }
         }
@@ -1686,6 +1701,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         before = 0;
         allTracks.clear();
         trackLengths.clear();
+        trackIds.clear();
         queueUris.clear();
         queueDropped = false;
         tfrom = 0;
@@ -1732,10 +1748,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
         String now = plain(text(attributes(data).get("media_content_id")));
         if (now.isEmpty()) return false;
         for (Map<String, Object> track : allTracks) {
-            if (now.equals(plain(text(track.get("uri"))))) return true;
+            if (sameTrack(text(track.get("uri")), now)) return true;
         }
         for (String uri : queueUris) {
-            if (now.equals(plain(uri))) return true;
+            if (sameTrack(uri, now)) return true;
         }
         return false;
     }
@@ -1758,6 +1774,24 @@ public final class MusicShelfPlugin implements KioskPlugin {
         int at = uri.indexOf("://");
         int cut = uri.indexOf("--");
         return at < 0 || cut < 0 || cut > at ? uri : uri.substring(0, cut) + uri.substring(at);
+    }
+
+    /**
+     * Whether a track, as Music Assistant names it or as the queue does, is the one the player's entity
+     * names: by its URI, or by the id its provider gives it. The entity may name a track of the library
+     * by that id, spotify--CVoeqSu6://track/4Nbd…, where the library says library://track/37.
+     */
+    private boolean sameTrack(String candidate, String now) {
+        String uri = plain(candidate);
+        if (uri.equals(now)) return true;
+        Set<String> ids = trackIds.get(uri);
+        return ids != null && ids.contains(tail(now));
+    }
+
+    /** What a URI ends with, after its last slash. */
+    private static String tail(String uri) {
+        int at = uri.lastIndexOf('/');
+        return at < 0 ? "" : uri.substring(at + 1);
     }
 
     /** Whether the player plays the item with that name. An album's name carries its version in brackets. */
