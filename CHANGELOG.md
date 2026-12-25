@@ -21,6 +21,8 @@ All notable changes to Music Shelf are documented here. The format follows
 - The name on the label of a cassette is in a handwriting for a playlist of your own, and in print
   for one from a service. Kiosk Satellite draws this from the release after 2026.12.36 on. Older
   ones draw both in the font of the theme.
+- The README shows the albums and the playlists in one animated preview, and each page of a view
+  opens with a GIF of its view. The screenshots in `docs/views/` show the new layout.
 
 ## [0.5.6] - 2026-12-25
 

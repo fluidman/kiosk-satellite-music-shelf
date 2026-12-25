@@ -14,7 +14,7 @@
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
 
-<img src="docs/preview.gif" alt="Music Shelf on an Echo Show 5: the shelf of playlists, a cassette pulled out and playing" width="788">
+<img src="docs/preview.gif" alt="Music Shelf in the dark look on an Echo Show 5 and in the light look on a Lenovo Smart Display 10: the albums shelf with an album pulled out, and the playlists shelf with a cassette pulled out and playing" width="788">
 
 </div>
 
