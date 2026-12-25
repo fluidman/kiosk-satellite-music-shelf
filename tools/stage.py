@@ -594,7 +594,8 @@ def cassette():
                          'slow_right': {'to': -360, 'period': 3600, 'while': e('playing && !half')},
                      }},
                     # The cover, set into the label above the band. It comes with the tracks.
-                    {'type': 'box', 'visible': e('cover'), 'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
+                    {'type': 'box', 'visible': e('cover'), 'align': 'top-left',
+                     'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
                      'padding': e('[unfolded * 27 / 420, unfolded * 26 / 420]'),
                      'child': {'type': 'box', 'width': e('unfolded * 56 / 420'), 'height': e('unfolded * 56 / 420'),
                                'radius': e('unfolded * 4 / 420'), 'clip': True,
