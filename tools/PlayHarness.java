@@ -792,6 +792,12 @@ public final class PlayHarness {
         check(Boolean.TRUE.equals(album().get("plays")) && ((Number) album().get("before")).longValue() == 651L,
               "the view is told that the playlist plays, and the tape stands behind two tracks of the queue: "
               + album().get("plays") + ", " + album().get("before"));
+        // SHELF stops what plays of the playlist, which only its track tells.
+        host.services.clear();
+        plugin.execute("stop", map());
+        pause(150);
+        check(host.services.contains("media_stop {}") && !host.cards.containsKey("album"),
+              "stop on a cassette that plays by its track stops it and puts it back, got " + host.services);
         host.services.clear();
         host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1",
                 "media_album_name", "Another Album", "media_content_id", "library://track/9000"));
