@@ -19,6 +19,8 @@ Seen on an Echo Show 5 (1st gen) through the live view of the remote, and checke
   there too.
 - **Mute and the volume show under every cassette.** Where the playlist's writing is dark they were
   dark on the dark stage. They stand on a strip in the playlist's color, as the band of its label.
+- **The cover in a cassette's label shows for the playlists a service made.** Every playlist is in
+  the library, so none was told apart before. The plugin tells them by their owner now.
 - The name of the item that is out starts at the left again, over its tracks.
 - The template is 48.3 KB.
 

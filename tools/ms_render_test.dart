@@ -252,7 +252,7 @@ void main() {
             playlist: true)),
         ('service', rooted(root, {
             'library': library(tab: 'playlists', look: look),
-            'album': {...album(1, playlist: true), 'uri': 'spotify://playlist/1', 'name': 'This Is London Grammar'},
+            'album': {...album(1, playlist: true), 'official': true, 'name': 'This Is London Grammar'},
           }, playlist: true)),
       ]) {
         before['scope'] = tape;

@@ -99,6 +99,14 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static final int ARTISTS_PAGE = 40;
     private static final int ARTIST_PAGES = 10;
 
+    /**
+     * The owners that are services, as a playlist names its owner. A service's playlist shows its cover in
+     * its cassette's label; a person's has none there.
+     */
+    private static final Set<String> SERVICE_OWNERS = new LinkedHashSet<>(Arrays.asList(
+        "spotify", "qobuz", "tidal", "deezer", "apple music", "youtube", "youtube music", "amazon music",
+        "jellyfin", "plexamp", "tunein", "soundcloud"));
+
     /** Spine colors: background, text and accent. An item keeps its colors because they come from its URI. */
     private static final String[][] PALETTE = {
         {"#23324D", "#F4EFE6", "#F2A93B"},
@@ -805,6 +813,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
             spine.put("p", text(entry.get("provider")));
             spine.put("gi", genre.isEmpty() ? KIND_ICONS[kind] : genre);
             spine.put("sv", services(entry.get("provider_mappings")));
+            if (kind == 1 && SERVICE_OWNERS.contains(names.toString().trim().toLowerCase(Locale.ROOT))) {
+                spine.put("official", Boolean.TRUE);
+            }
             // When it was added, for the order by recently added, which puts the whole library in order.
             String added = text(entry.get("date_added"));
             if (!added.isEmpty()) spine.put("da", added);
@@ -1097,7 +1108,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (!row.equals(tab) || place < 0 || real < from || real >= items.size()) return;
         shelve();
         Map<String, Object> out = new LinkedHashMap<>();
-        for (String key : new String[] {"uri", "name", "sub", "img", "bg", "fg", "ac", "id", "p", "year", "sv"}) {
+        for (String key : new String[] {"uri", "name", "sub", "img", "bg", "fg", "ac", "id", "p", "year", "sv", "official"}) {
             if (items.get(real).containsKey(key)) out.put(key, items.get(real).get(key));
         }
         out.put("tab", row);
