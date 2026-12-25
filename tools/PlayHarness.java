@@ -183,6 +183,8 @@ public final class PlayHarness {
         volatile boolean noRadios;
         /** When set, a page of playlist tracks is too large for the host from 126 tracks on. */
         volatile boolean heavy;
+        /** When set, the player's entity cannot be read. */
+        volatile boolean noEntity;
         /** What the host takes for all the data of a plugin together. */
         volatile int cap = 65536;
 
@@ -211,6 +213,11 @@ public final class PlayHarness {
             }
             if (!"getHaEntityState".equals(command)) {
                 later(() -> callback.onResult(false, null, "unknown"));
+                return;
+            }
+            // While noEntity is set, Home Assistant cannot be reached, as after it closed its connection.
+            if (noEntity) {
+                later(() -> callback.onResult(false, null, "connection_lost"));
                 return;
             }
             final Map<String, Object> snapshot = entity;
@@ -936,6 +943,63 @@ public final class PlayHarness {
         check(host.maCalls.get(calls).endsWith("music/playlists/playlist_tracks {item_id=3, provider_instance_id_or_domain=library, limit=500}"),
               "the next item is asked for in the long page again: " + host.maCalls.get(calls));
         plugin.execute("close", map());
+
+        // A track of a playlist may play under an id the list does not know it by, as another copy of it
+        // does. Its title and its length say it then, and the cassette that plays is left alone.
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "  track 3 ",
+                "media_duration", 203, "media_content_id", "spotify--someone-else://track/xyz"));
+        host.services.clear();
+        ask("open", "playlists", String.valueOf(place(row("playlists"), "Playlist 1")));
+        pause(1500);
+        check(host.services.isEmpty() && Boolean.TRUE.equals(album().get("plays")),
+              "a cassette whose track plays under another id is left alone: " + host.services);
+        plugin.execute("close", map());
+
+        // Where the player cannot be read, an item nobody plays stays out until it can, and stop stops
+        // nothing. An item that was started from here is stopped anyway: that is what was asked for.
+        plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 1, "look", "Light", "server", ""));
+        host.entity = map("state", "idle", "attributes", map());
+        ask("open", "albums");
+        pause(1100);
+        host.services.clear();
+        host.noEntity = true;
+        ask("open", "albums", String.valueOf(place(row("albums"), "Album 3")));
+        pause(1600);
+        check(host.cards.containsKey("album"), "an item nobody plays stays out while the player cannot be read");
+        plugin.execute("stop", map());
+        pause(300);
+        check(!host.cards.containsKey("album") && !host.services.contains("media_stop {}"),
+              "stop puts it back and stops nothing, as nobody was heard playing it: " + host.services);
+        host.noEntity = false;
+        pause(1100);
+        ask("open", "playlists");
+        pause(1100);
+        ask("open", "playlists", String.valueOf(place(row("playlists"), "Playlist 3")));
+        pause(1500);
+        host.noEntity = true;
+        host.services.clear();
+        plugin.execute("stop", map());
+        pause(300);
+        check(host.services.contains("media_stop {}") && !host.cards.containsKey("album"),
+              "stop on an item that was started from here stops it where the player cannot be read: " + host.services);
+        host.noEntity = false;
+
+        // An item that was started from here stays out, also once the player plays something else. Stop
+        // then stops nothing, as that is not the item.
+        host.entity = map("state", "idle", "attributes", map());
+        ask("open", "playlists", String.valueOf(place(row("playlists"), "Playlist 4")));
+        pause(700);
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1",
+                "media_album_name", "Another Album", "media_content_id", "library://track/9000"));
+        pause(2500);
+        check(host.cards.containsKey("album"), "the item that was started from here stays out while the player plays something else");
+        host.services.clear();
+        plugin.execute("stop", map());
+        pause(300);
+        check(!host.cards.containsKey("album") && !host.services.contains("media_stop {}"),
+              "stop on an item the player no longer plays stops nothing: " + host.services);
+        host.entity = map("state", "idle", "attributes", map());
+        plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "look", "Light", "server", ""));
         plugin.stop();
         pause(200);
     }
