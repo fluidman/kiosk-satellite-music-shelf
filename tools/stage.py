@@ -30,6 +30,12 @@ What Kiosk Satellite 2026.12.33 showed while this was built:
   header, and none is kept clear.
 - A gradient takes a stroke too, and a list of values in it is not worked out: its stops that depend
   on the drawing are one expression. skin.dark says whether the kiosk's theme is dark.
+- A drawing has channels, read as anim.<name>: a loop turns from "from" to "to" every "period"
+  milliseconds while "while" holds, a wave goes between two values and back, and a follow eases to
+  the value of its expression. Nothing reaches the plugin per frame. A hit in a drawing takes a tap
+  like a block. A group with "clip" shows its operations in that window only, and alpha() makes a
+  color see-through. The cassette a playlist is shown as is drawn with all of that: its reels turn
+  by themselves, and the plugin only says where the tape stands.
 - The same template is a plugin view (assets/views) and a card for native dashboards
   (assets/cards), where nothing of Kiosk Satellite is drawn over it. A card's template may be 64 KB,
   so both are stored compact. What differs between the two is worked out from what each is given.
@@ -216,19 +222,21 @@ def shelf():
 def opened():
     """The item that is out, where its spine stood: up to the two spines before it, its cover, its
     tracks and controls, and the spines after it in a row that does not scroll. What does not fit
-    of that row leaves the screen."""
+    of that row leaves the screen. A playlist is a cassette, which is wider than a cover, so the
+    spines after it take less of the room and its tracks more."""
+    after = drawing(e('slice(whole, ai + 1, ai + 41)'), 'ai + 1',
+                    e('max(0, min(40, len(whole) - ai - 1) * step - 3)'))
     return {'type': 'stack', 'position': EVERYWHERE, 'visible': e('out'), 'children': [
         # The shelf stays under it, where it was scrolled to.
         {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
             drawing(e('slice(whole, max(0, ai - 2), ai)'), 'max(0, ai - 2)',
                     e('max(0, min(ai, 2) * step - 3)'), visible=e('ai > 0')),
-            card(),
+            {**card(), 'visible': e('!cassette')},
+            {**cassette(), 'visible': e('cassette')},
             details(),
-            {'type': 'row', 'flex': 4, 'align': 'stretch', 'children': [
-                drawing(e('slice(whole, ai + 1, ai + 41)'), 'ai + 1',
-                         e('max(0, min(40, len(whole) - ai - 1) * step - 3)')),
-            ]},
+            {'type': 'row', 'flex': 4, 'align': 'stretch', 'visible': e('!cassette'), 'children': [after]},
+            {'type': 'row', 'flex': 1, 'align': 'stretch', 'visible': e('cassette'), 'children': [after]},
         ]},
     ]}
 
@@ -316,7 +324,7 @@ def bars():
     def rod(name, place):
         height = f'clamp(anim.{name} ?? 7, 2, 14)'
         return {'type': 'rect', 'x': place, 'y': e(f'8 - ({height}) / 2'), 'w': 3, 'h': e(height), 'r': 1.5,
-                'fill': ACCENT}
+                'fill': c('accent')}
     return {'type': 'vector', 'width': 22, 'height': 16, 'view_box': [22, 16],
             'visible': e('current && playing'),
             'channels': {name: {'wave': True, 'min': 2, 'max': 14, 'period': period, 'while': e('playing')}
@@ -344,20 +352,20 @@ def track():
                 {'type': 'box', 'padding': e('compact ? [5, 8] : [6, 8]'),
                  'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': 6, 'children': [
                      {'type': 'text', 'visible': e('!current && !turning'), 'width': 16, 'align': 'center',
-                      'text': e('numbered ? item.ord : item.n'), 'size': size, 'color': c('faint')},
+                      'text': e('numbered ? item.ord : item.n'), 'size': size, 'color': c('soft')},
                      # The way the line turns.
-                     {'type': 'icon', 'visible': e('turning'), 'size': size, 'color': ACCENT,
+                     {'type': 'icon', 'visible': e('turning'), 'size': size, 'color': c('accent'),
                       'icon': e("item.more == true ? 'mdi:chevron-right' : 'mdi:chevron-left'")},
                      bars(),
                      {'type': 'box', 'visible': e('current && !playing'), 'width': 22, 'height': 16,
-                      'align': 'center', 'child': icon('mdi:pause', e('compact ? 15 : 18'), ACCENT)},
+                      'align': 'center', 'child': icon('mdi:pause', e('compact ? 15 : 18'), c('accent'))},
                      {'type': 'text', 'flex': 1, 'text': e('item.title'), 'size': size, 'max_lines': 1,
                       'weight': e("current ? 'semibold' : 'medium'"),
-                      'color': e('turning ? muted : current ? ink : paper')},
+                      'color': e('turning ? dim : current ? strong : body')},
                      {'type': 'text', 'visible': e('!turning'), 'width': 32, 'text': e('item.dur'), 'size': size,
-                      'align': 'end', 'color': c('faint')},
+                      'align': 'end', 'color': c('soft')},
                  ]}},
-                {'type': 'box', 'height': 1, 'fill': c('line')},
+                {'type': 'box', 'height': 1, 'fill': c('rule')},
             ]}
 
 
@@ -369,7 +377,7 @@ def tracks():
         {'type': 'repeat', 'items': e('slice(lines, 0, 50)'), 'direction': 'column', 'template': track()},
         {'type': 'repeat', 'items': e('slice(lines, 50, 100)'), 'direction': 'column', 'template': track()},
         {'type': 'text', 'visible': e('data.album.loading == true'), 'text': 'Loading the tracks...',
-         'size': size, 'color': c('muted')},
+         'size': size, 'color': c('dim')},
         {'type': 'text', 'visible': e('data.album.trouble != null'), 'text': e('data.album.trouble'),
          'size': size, 'color': c('trouble'), 'max_lines': 3},
     ]}
@@ -410,21 +418,26 @@ def transport():
     ]}
 
 
-def volume():
+def volume(shuffle=True):
     """The volume between its mute at the left and shuffle at its right, both the same size and the
-    same way from the slider, under the playback controls. Every touch tells the plugin."""
+    same way from the slider, under the playback controls. Every touch tells the plugin. Under a
+    cassette, whose key shuffle is, the volume ends at its slider."""
     size = e('roomy ? 24 : 16')
-    return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 8 : 4'), 'children': [
+    children = [
         button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
                  " : vol > 0 ? 'mdi:volume-medium' : 'mdi:volume-low'"),
                size, e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=2),
         {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02,
          'height': e('roomy ? 28 : 20'), 'value': e('vol'), 'color': e("data.album.ac ?? '#F2603A'"),
          'track': 'rgba(0, 0, 0, .34)', 'on_change': link('volume', e('round(value * 100)'))},
+    ]
+    if shuffle:
         # Shuffle. With it on, the list shows the order the queue plays.
-        button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), size,
-               e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"), link('shuffle'), pad=2),
-    ]}
+        children.append(button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), size,
+                               e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
+                               link('shuffle'), pad=2))
+    return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 8 : 4'),
+            'children': children}
 
 
 def card():
@@ -452,17 +465,150 @@ def card():
             ]}}
 
 
+def cassette():
+    """A playlist that is out, where its spine stood, as a cassette: a label that names the playlist
+    over a band in its color, a window with two reels, and four keys. While the playlist plays the
+    hubs turn, the one with less tape faster, and the tape winds from the left reel to the right one
+    as the playlist goes on; put back, it winds back to its start. The cassette unfolds from the
+    width of its spine as a cover does. Mute and the volume stand under it. The drawing is Music
+    Shelf's own, after the idea of a cassette."""
+    wide, high = 420, 268
+    ink = '#1D1B18'
+    fg = e("data.album.fg ?? '#17120f'")
+    band = e("data.album.bg ?? '" + ACCENT + "'")
+    accent = e("data.album.ac ?? '" + ACCENT + "'")
+    name = '(data.album.name ?? "")'
+    ops = [
+        # The shell: smoked plastic, lighter above, with a light edge.
+        {'type': 'rect', 'x': 0, 'y': 0, 'w': wide, 'h': high, 'r': 12,
+         'fill': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 0, 'x2': 0, 'y2': high,
+                               'colors': ['#4C4440', '#37312D', '#2C2724'], 'stops': [0, 0.55, 1]}}},
+        {'type': 'repeat', 'items': list(range(14, high - 6, 6)), 'as': 'y', 'ops': [
+            {'type': 'line', 'x1': 9, 'y1': e('y'), 'x2': wide - 9, 'y2': e('y'),
+             'stroke': 'rgba(255, 255, 255, .035)', 'width': 1}]},
+        {'type': 'rect', 'x': 1.25, 'y': 1.25, 'w': wide - 2.5, 'h': high - 2.5, 'r': 11,
+         'stroke': '#8C8078', 'width': 1.5},
+        {'type': 'rect', 'x': 4, 'y': 4, 'w': wide - 8, 'h': high - 8, 'r': 8.5,
+         'stroke': 'rgba(255, 255, 255, .10)', 'width': 1},
+        # Four screws, one in each corner.
+        {'type': 'repeat', 'items': [[22, 22], [wide - 22, 22], [22, high - 22], [wide - 22, high - 22]],
+         'as': 'screw', 'ops': [
+             {'type': 'circle', 'cx': e('screw[0]'), 'cy': e('screw[1]'), 'r': 7, 'fill': '#1D1916',
+              'stroke': '#857870', 'width': 1.2},
+             {'type': 'line', 'x1': e('screw[0] - 3.5'), 'y1': e('screw[1]'), 'x2': e('screw[0] + 3.5'),
+              'y2': e('screw[1]'), 'stroke': '#5A524C', 'width': 1.5},
+             {'type': 'line', 'x1': e('screw[0]'), 'y1': e('screw[1] - 3.5'), 'x2': e('screw[0]'),
+              'y2': e('screw[1] + 3.5'), 'stroke': '#5A524C', 'width': 1.5}]},
+        # The label: the name, where the playlist comes from and how long it is, and the band.
+        {'type': 'rect', 'x': 16, 'y': 16, 'w': wide - 32, 'h': 186, 'r': 6, 'fill': '#EFE9DA',
+         'stroke': 'rgba(0, 0, 0, .35)', 'width': 1},
+        # The name is cut where the label ends, as a name on a cassette is: smaller first.
+        {'type': 'group', 'clip': {'x': 30, 'y': 22, 'w': 360, 'h': 32}, 'ops': [
+            {'type': 'text', 'x': 30, 'y': 38, 'baseline': 'middle', 'weight': 'bold', 'fill': ink,
+             'text': e(f"len({name}) > 40 ? slice({name}, 0, 38) + '\u2026' : {name}"),
+             'size': e(f'len({name}) > 32 ? 16 : 20')}]},
+        {'type': 'line', 'x1': 30, 'y1': 58, 'x2': wide - 30, 'y2': 58, 'stroke': '#C9C2B2', 'width': 1},
+        {'type': 'group', 'clip': {'x': 30, 'y': 60, 'w': 360, 'h': 22}, 'ops': [
+            {'type': 'text', 'x': 30, 'y': 71, 'baseline': 'middle', 'fill': '#3C3833',
+             'text': e("len(line) > 46 ? slice(line, 0, 45) + '\u2026' : line"),
+             'size': e('len(line) > 40 ? 12 : 13.5')}]},
+        {'type': 'line', 'x1': 30, 'y1': 84, 'x2': wide - 30, 'y2': 84, 'stroke': '#C9C2B2', 'width': 1},
+        {'type': 'rect', 'x': 16, 'y': 85, 'w': wide - 32, 'h': 80, 'fill': band},
+        {'type': 'text', 'x': 44, 'y': 125, 'text': 'A', 'size': 26, 'weight': 'semibold', 'align': 'center',
+         'baseline': 'middle', 'fill': fg},
+        # The foot of the label: the way the tape runs, and how long it is.
+        {'type': 'text', 'x': 30, 'y': 186, 'baseline': 'middle', 'size': 6.5, 'weight': 'medium',
+         'fill': '#2A2622', 'text': 'MUSIC ASSISTANT \u00b7 STEREO'},
+        {'type': 'path', 'd': 'M196 180H210V175L220 185.5L210 196V191H196Z', 'fill': band},
+        {'type': 'text', 'x': 360, 'y': 187, 'text': 'C', 'size': 20, 'weight': 'bold', 'align': 'end',
+         'baseline': 'middle', 'fill': accent},
+        {'type': 'text', 'x': 366, 'y': 187, 'text': e('tapeLen'), 'size': 20, 'baseline': 'middle', 'fill': ink},
+        # The window, and in it the reels with their tape, seen through the window only.
+        {'type': 'rect', 'x': 84, 'y': 91, 'w': 252, 'h': 68, 'r': 9,
+         'fill': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 91, 'x2': 0, 'y2': 159,
+                               'colors': ['#2A2527', '#151213']}}},
+        {'type': 'group', 'clip': {'x': 84, 'y': 91, 'w': 252, 'h': 68, 'r': 9}, 'ops': [
+            reel(150, e('sqrt(400 + 3200 * (1 - anim.tape))'), e('anim.slow_left + anim.fast_left + 540 * anim.tape')),
+            reel(270, e('sqrt(400 + 3200 * anim.tape)'), e('anim.fast_right + anim.slow_right + 540 * anim.tape')),
+        ]},
+        # Glass over the window: a light wedge and its frame.
+        {'type': 'path', 'd': 'M92 93H196L172 157H92Z', 'fill': 'rgba(255, 255, 255, .07)'},
+        {'type': 'rect', 'x': 84, 'y': 91, 'w': 252, 'h': 68, 'r': 9, 'stroke': 'rgba(0, 0, 0, .7)', 'width': 1.5},
+        {'type': 'rect', 'x': 86.5, 'y': 93.5, 'w': 247, 'h': 63, 'r': 7,
+         'stroke': 'rgba(255, 255, 255, .12)', 'width': 1},
+        # Two holes at the foot, as a cassette has its capstans.
+        {'type': 'repeat', 'items': [46, wide - 46], 'as': 'hole', 'ops': [
+            {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 12, 'fill': '#C9B893', 'stroke': '#8F7F63', 'width': 2},
+            {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 5.5, 'fill': '#4A3B2C'},
+            {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 2, 'fill': '#1D1916'}]},
+    ]
+
+    # The keys: previous, play or pause, next, shuffle. Without a player they are dimmed.
+    def key(at, symbol, command):
+        cx = 105 + at * 70
+        colour = e(f"shuffled ? ({accent[1:]}) : '#F4EFE6'") if command == 'shuffle' else '#F4EFE6'
+        return [
+            {'type': 'circle', 'cx': cx, 'cy': 228, 'r': 24, 'fill': '#1B1613', 'stroke': '#4E443E', 'width': 1.5},
+            {'type': 'icon', 'cx': cx, 'cy': 228, 'size': 26, 'icon': symbol, 'fill': colour,
+             'opacity': e('hasPlayer ? 1 : 0.35')},
+            # More to tap than the key: a finger is wider than a key on a short shelf.
+            {'type': 'hit', 'cx': cx, 'cy': 228, 'r': 32, 'visible': e('hasPlayer'), 'tap': link(command)},
+        ]
+
+    for at, (symbol, command) in enumerate([('mdi:skip-previous', 'previous'),
+                                            (e("playing ? 'mdi:pause' : 'mdi:play'"), 'pause'),
+                                            ('mdi:skip-next', 'next'), ('mdi:shuffle', 'shuffle')]):
+        ops += key(at, symbol, command)
+    return {'type': 'column', 'width': e('opening ? spineW : cassetteW'), 'animate': 450, 'align': 'stretch',
+            'children': [
+                {'type': 'spacer'},
+                {'type': 'vector', 'width': e('opening ? spineW : cassetteW'),
+                 'height': e('(opening ? spineW : cassetteW) * ' + str(high / wide)),
+                 'view_box': [wide, high], 'fit': 'contain', 'ops': ops,
+                 'let': {'line': e("upper(label + (data.album.q != null ? '  \u00b7  ' + data.album.q : '')"
+                                         " + '  \u00b7  ' + (data.album.meta ?? ''))")},
+                 'channels': {
+                     # Where the tape stands: where the playlist is, and back at its start when it is
+                     # put back. A reel with little tape turns faster than one with much.
+                     'tape': {'follow': e('side'), 'duration': 1200},
+                     'slow_left': {'to': -360, 'period': 3600, 'while': e('playing && half')},
+                     'fast_left': {'to': -360, 'period': 2000, 'while': e('playing && !half')},
+                     'fast_right': {'to': -360, 'period': 2000, 'while': e('playing && half')},
+                     'slow_right': {'to': -360, 'period': 3600, 'while': e('playing && !half')},
+                 }},
+                # Mute and the volume come under the cassette while it unfolds.
+                {'type': 'box', 'padding': e('compact ? [10, 4] : [16, 10]'),
+                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
+                {'type': 'spacer'},
+            ]}
+
+
+def reel(cx, pack, turn):
+    """One reel of the cassette at cx: the tape wound on it, a ring from the hub out to pack, and the
+    toothed hub that turns by turn, so that its turning shows in the window."""
+    return {'type': 'group', 'origin': [cx, 125], 'rotate': turn, 'ops': [
+        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': e(f'({pack[1:]} + 20) / 2'), 'stroke': '#150D09',
+         'width': e(f'{pack[1:]} - 20')},
+        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': pack, 'stroke': 'rgba(255, 255, 255, .09)', 'width': 1},
+        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': 20, 'stroke': '#E9E6DC', 'width': 5.5},
+        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': 14, 'stroke': '#CFC8B8', 'width': 1},
+        {'type': 'repeat', 'items': [0, 60, 120, 180, 240, 300], 'as': 'tooth', 'ops': [
+            {'type': 'group', 'origin': [cx, 125], 'rotate': e('tooth'), 'ops': [
+                {'type': 'rect', 'x': cx - 2.4, 'y': 107.5, 'w': 4.8, 'h': 5.5, 'r': 0.6, 'fill': '#D5CEBE'}]}]},
+    ]}
+
+
 def details():
     """The artist, the title, where the track is and the tracks of the item that is out, beside its
     cover. It fades in while the cover unfolds."""
     size = e('compact ? 12 : 15')
-    return {'type': 'box', 'flex': 3, 'fill': c('panel'), 'padding': e('pad'),
+    return {'type': 'box', 'flex': 3, 'fill': c('face'), 'padding': e('pad'),
             'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
             'child': {'type': 'column', 'align': 'stretch', 'gap': e('compact ? 4 : 12'), 'children': [
                 {'type': 'row', 'align': 'center', 'gap': 10, 'children': [
                     {'type': 'text', 'flex': 1, 'text': e("upper(data.album.meta ?? '')"),
                      'size': e('compact ? 11 : 13'), 'weight': 'medium',
-                     'spacing': e('compact ? 1.2 : 2'), 'color': c('muted'), 'max_lines': 1},
+                     'spacing': e('compact ? 1.2 : 2'), 'color': c('dim'), 'max_lines': 1},
                     # Stop & shelve: what plays of the item stops, and it goes back.
                     # Holding the pill only puts it back.
                     {'type': 'box', 'radius': 999, 'padding': e('compact ? [4, 10] : [6, 12]'),
@@ -474,24 +620,24 @@ def details():
                      ]}},
                 ]},
                 {'type': 'text', 'text': e("data.album.name ?? ''"), 'size': e('compact ? 20 : 40'),
-                 'weight': 'bold', 'color': c('ink'), 'max_lines': 1},
+                 'weight': 'bold', 'color': c('strong'), 'max_lines': 1},
                 {'type': 'text', 'text': e("data.album.sub ?? ''"), 'size': e('compact ? 15 : 24'),
-                 'weight': 'medium', 'color': ACCENT, 'max_lines': 1},
+                 'weight': 'medium', 'color': c('accent'), 'max_lines': 1},
                 # Where the track is, with the times on both sides. Drag to seek.
                 {'type': 'row', 'visible': e('hasPlayer && here'), 'align': 'center', 'gap': 8,
                  'children': [
-                     {'type': 'text', 'width': 32, 'text': e('elapsed'), 'size': size, 'color': c('faint')},
+                     {'type': 'text', 'width': 32, 'text': e('elapsed'), 'size': size, 'color': c('soft')},
                      {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.005, 'value': e('part'),
-                      'height': e('compact ? 18 : 32'), 'color': ACCENT, 'track': c('chipOn'),
+                      'height': e('compact ? 18 : 32'), 'color': c('accent'), 'track': c('rule'),
                       'on_change': link('seek', e('floor(value * total)'))},
                      {'type': 'text', 'width': 32, 'text': e('full'), 'size': size, 'align': 'end',
-                      'color': c('faint')},
+                      'color': c('soft')},
                  ]},
                 chooser(),
                 tracks(),
                 {'type': 'text', 'visible': e('!hasPlayer'),
                  'text': 'Pick a player under Settings > Plugin Manager > Music Shelf.',
-                 'size': size, 'color': c('muted'), 'max_lines': 2},
+                 'size': size, 'color': c('dim'), 'max_lines': 2},
             ]}}
 
 
@@ -507,7 +653,9 @@ def readings():
                                      " + '  list ' + str(len(list)) + '  shown ' + str(len(shown))"
                                      " + '  i ' + str(ai) + '  cover ' + str(coverW) + '  band ' + str(bandH)"
                                      " + '  here ' + str(here) + '  last ' + (data.library.last ?? '')"
-                                     " + '  at ' + (data.library.at ?? '')")}},
+                                     " + '  at ' + (data.library.at ?? '')"
+                                     " + '  cassette ' + str(cassette) + ' ' + str(cassetteW)"
+                                     " + '  side ' + str(round(side * 100))")}},
             ]}
 
 
@@ -615,6 +763,27 @@ def build():
                        " : contains(src, 'tunein') || contains(src, 'radio') ? 'Radio'"
                        " : (data.album.badge ?? '')"),
             'dot': e(f"find(data.album.sv ?? ['{OTHER}'], x => true)"),
+            # A playlist that is out is a cassette. It is as wide as the shelf is tall allows, and on a
+            # tall shelf, where that would take most of the screen, a little narrower.
+            'cassette': e("out && data.album.tab == 'playlists'"),
+            'cassetteW': e('round(tall * (compact ? 1.18 : 0.86))'),
+            # Where the tape of the cassette stands: the tracks before the one that plays, as the plugin
+            # counted them, and how far that track has got. Half a tape where the length is not known,
+            # and the start where the playlist is put back or plays no longer.
+            'side': e('here ? ((data.album.length ?? 0) > 0'
+                      ' ? clamp(((data.album.before ?? 0) + secs) / data.album.length, 0, 1) : 0.5) : 0'),
+            'half': e('side >= 0.5'),
+            # The length of the tape as cassettes name it: C60 up to half an hour on each of its sides.
+            'tapeLen': e("(data.album.length ?? 0) > 2700 ? '120' : (data.album.length ?? 0) > 1800 ? '90' : '60'"),
+            # What the item that is out is written on. An album's is a panel of the stage; a playlist's
+            # is a card in the playlist's colors, as the paper in a cassette's case is.
+            'face': e("cassette ? (data.album.bg ?? panel) : panel"),
+            'strong': e('cassette ? (data.album.fg ?? ink) : ink'),
+            'body': e('cassette ? (data.album.fg ?? paper) : paper'),
+            'soft': e('cassette ? alpha(data.album.fg ?? faint, .55) : faint'),
+            'dim': e('cassette ? alpha(data.album.fg ?? muted, .72) : muted'),
+            'rule': e('cassette ? alpha(data.album.fg ?? ink, .16) : line'),
+            'accent': e(f"cassette ? (data.album.ac ?? '{ACCENT}') : '{ACCENT}'"),
         },
         'children': [
             {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},

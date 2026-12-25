@@ -37,6 +37,13 @@ class Scope implements TemplateScope, TemplateFailures {
     if (fn == 'state') return playerState;
     if (fn == 'attr') return attributes['${args[0]}.${args[1]}'];
     if (fn == 'name') return 'Kitchen';
+    if (fn == 'alpha') {
+      final color = '${args[0]}'.replaceFirst('#', '');
+      final a = args.length > 1 ? (args[1] as num).toDouble() : 1;
+      if (color.length != 6) return args[0];
+      String part(int from) => int.parse(color.substring(from, from + 2), radix: 16).toString();
+      return 'rgba(${part(0)}, ${part(2)}, ${part(4)}, $a)';
+    }
     if (!basics.contains(fn)) return null; // such as `color` for a skin color, which a drawing has none of
     return basicTemplateFunction(fn, args);
   }
@@ -74,7 +81,7 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
         for (var i = 0; i < count; i++) item(i),
         if (pages) turning(true),
       ],
-      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
+      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova', 'gi': 'mdi:cassette'}],
       'radios': <Object?>[],
       'tab': tab, 'letter': 'C', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
       'loading': false, 'last': 'open [albums, 7, 272]',
@@ -82,9 +89,10 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
     };
 
 /// The item that is out. The lines that are no track stand where another page of the list is, and
-/// the tracks come once more in the order of the queue, as the plugin sends them.
-Map<String, Object?> album(int i) => {
-      'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
+/// the tracks come once more in the order of the queue, as the plugin sends them. A playlist brings
+/// the length of its tape and the tracks before the one that plays.
+Map<String, Object?> album(int i, {bool playlist = false}) => {
+      'uri': 'library://album/$i', 'name': playlist ? 'Chill Out' : 'Album $i', 'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
       'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
       'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, 'h': 272, 'opening': false, 'loading': false,
@@ -94,7 +102,8 @@ Map<String, Object?> album(int i) => {
         for (var t = 1; t <= 3; t++) {'n': t, 'title': 'Track $t', 'dur': '3:0$t', 'uri': 'library://track/$t'},
         {'more': true, 'uri': 'shelf://more', 'title': 'More tracks', 'dur': ''},
       ],
-      'badge': 'Music Assistant', 'q': 'FLAC 24/96',
+      'badge': 'Music Assistant', 'q': 'FLAC 24/96', if (playlist) 'tab': 'playlists',
+      if (playlist) 'length': 3000, if (playlist) 'before': 1500,
       'qorder': [
         {'n': 2, 'ord': 1, 'title': 'Track 2', 'dur': '3:02', 'uri': 'library://track/2'},
         {'n': 1, 'ord': 2, 'title': 'Track 1', 'dur': '3:01', 'uri': 'library://track/1'},
@@ -102,7 +111,7 @@ Map<String, Object?> album(int i) => {
     };
 
 /// The names the template works out at its root, as the view does, in their order.
-Scope rooted(Map root, Map<String, Object?> data, {bool compact = true}) {
+Scope rooted(Map root, Map<String, Object?> data, {bool compact = true, bool playlist = false}) {
   final problems = <String>[];
   final entity = 'media_player.kitchen';
   var scope = Scope({
@@ -117,12 +126,12 @@ Scope rooted(Map root, Map<String, Object?> data, {bool compact = true}) {
     '$entity.shuffle': false,
     '$entity.media_title': 'Track 2',
     '$entity.media_content_id': 'library://track/2',
-    '$entity.media_album_name': 'Album 7',
-    '$entity.media_playlist': '',
+    '$entity.media_album_name': playlist ? '' : 'Album 7',
+    '$entity.media_playlist': playlist ? 'Chill Out' : '',
     '$entity.media_channel': '',
     '$entity.media_position': 83,
     '$entity.media_duration': 200,
-  }, 'idle');
+  }, playlist ? 'playing' : 'idle');
   final let = root['let'] as Map;
   let.forEach((key, raw) {
     scope = scope.with_({'$key': raw is String && raw.startsWith('=') ? TemplateValue(raw).of(scope) : raw});
@@ -195,7 +204,9 @@ void main() {
     final shelf = ((shelfStack['children'][0] as Map)['children'][0] as Map);
     final row = ((shelfStack['children'][1] as Map)['children'][1] as Map);
     final before = row['children'][0] as Map;
-    final after = ((row['children'][3] as Map)['children'][0] as Map);
+    // Beside a cassette the spines after the item stand in a row that takes less of the room.
+    final after = (((row['children'][4] as Map)['children'][0] as Map));
+    final cassette = (row['children'][2] as Map);
     // The index is the first part of the bar under the shelf. In a view refresh and the player
     // stand at its right, so it is drawn as wide as it is there on a short screen.
     final index = (((main['children'][5] as Map)['child'] as Map)['children'][0]) as Map;
@@ -227,6 +238,18 @@ void main() {
 
       index['scope'] = closed;
       await draw(tester, [(index, 636)], 44, 'index-$look', out);
+
+      // A playlist that is out is a cassette: beside two spines, with the spines after it.
+      final tape = rooted(root, {'library': library(tab: 'playlists', look: look), 'album': album(1, playlist: true)},
+          playlist: true);
+      before['scope'] = tape;
+      after['scope'] = tape;
+      // The cassette is a column: the drawing is what stands in its middle.
+      final drawing = (cassette['children'][1] as Map);
+      drawing['scope'] = tape;
+      final wide = (tape.names['cassetteW'] as num).toDouble();
+      await draw(tester, [(before, 2 * step - 3), (drawing, wide), (after, 140)], 280, 'cassette-$look', out);
+      problems.addAll(tape.problems);
 
       problems.addAll(closed.problems);
       problems.addAll(opened.problems);

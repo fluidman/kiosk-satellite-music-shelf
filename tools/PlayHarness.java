@@ -761,9 +761,26 @@ public final class PlayHarness {
         check("Playlist 2".equals(album().get("name")), "Playlist 2 is out");
         check(((String) album().get("meta")).contains("520 tracks") && inside((List<?>) album().get("tracks")).size() == 99,
               "with its 520 tracks, read in two pages and shown a page at a time: " + album().get("meta"));
+        // A playlist that comes out is a cassette, and it plays at once.
+        check(host.services.contains("play_media {media_content_id=library://playlist/2, media_content_type=music}"),
+              "a cassette that comes out plays at once, got " + host.services);
+        check(((Number) album().get("length")).longValue() == 239460L,
+              "the cassette says how long its tape is: " + album().get("length"));
+        host.services.clear();
         plugin.execute("stop", map());
         pause(100);
         check(host.services.isEmpty(), "stop on a playlist nobody plays stops nothing, got " + host.services);
+
+        // The tape stands where the playlist is: the tracks before the one that plays, as the queue orders them.
+        // A cassette that plays already is left alone.
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_playlist", "Playlist 3",
+                "media_content_id", "library://track/1"));
+        ask("open", "playlists", String.valueOf(place(playlists, "Playlist 3")));
+        pause(1500);
+        check(host.services.isEmpty(), "a cassette that plays already is left alone, got " + host.services);
+        check(((Number) album().get("before")).longValue() == 450L,
+              "the tape stands behind the first track of the queue, got " + album().get("before"));
+        plugin.execute("close", map());
 
         // An item nobody plays goes back by itself. One that plays stays out.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 1));

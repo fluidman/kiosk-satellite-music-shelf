@@ -129,8 +129,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
         {"rock", "mdi:guitar-electric", "rock", "metal", "punk", "grunge", "alternative", "indie", "emo", "hardcore"},
         {"pop", "mdi:music-note", "pop"}
     };
-    /** The symbol of an item whose genre is not known, one for each kind. */
-    private static final String[] KIND_ICONS = {"mdi:album", "mdi:playlist-music", "mdi:radio"};
+    /** The symbol of an item whose genre is not known, one for each kind. Playlists are cassettes. */
+    private static final String[] KIND_ICONS = {"mdi:album", "mdi:cassette", "mdi:radio"};
+    /**
+     * While a playlist is out, the player is read this often, so that the tape of the cassette stands
+     * where the track that plays is in the playlist.
+     */
+    private static final long TAPE_MS = 4000L;
     /** Each service: how Music Assistant names it, its color on a spine and its name on the badge. */
     private static final String[][] SERVICES = {
         {"library", "#8CCBFF", "Music Assistant"},
@@ -211,6 +216,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** The cover of the item that is out is still as narrow as its spine. */
     private ScheduledFuture<?> revealing;
     private ScheduledFuture<?> queueRead;
+    /** The player is read now and then while a playlist is out. */
+    private ScheduledFuture<?> tapeRead;
     private ScheduledFuture<?> closesAt;
     private String loadError;
     /** What the template last asked for. The view shows it with the readings on. */
@@ -227,6 +234,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private final List<Object> trackMappings = new ArrayList<>();
     /** The queue of the player as it was read, to show the tracks of the page in the order it plays them. */
     private final List<String> queueUris = new ArrayList<>();
+    /** How long each track of the item that is out is, by its URI. */
+    private final Map<String, Long> trackLengths = new HashMap<>();
+    /**
+     * Where the tape of a playlist that is out stands: the seconds of its tracks before the one that
+     * plays, in the order the player plays them.
+     */
+    private long before;
     /** The item that is out did not fit beside the shelf with its tracks twice, so the order of the queue is left out. */
     private boolean queueDropped;
     /** The track list shows only its first lines until the view has drawn them so. */
@@ -476,6 +490,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         listing = null;
         if (queueRead != null) queueRead.cancel(false);
         queueRead = null;
+        if (tapeRead != null) tapeRead.cancel(false);
+        tapeRead = null;
         // The host is gone, so nothing is published anymore from here on.
         host = null;
         shelve();
@@ -1093,6 +1109,77 @@ public final class MusicShelfPlugin implements KioskPlugin {
         final int ticket = opened;
         revealing = timer.schedule(() -> unfolded(ticket, 0), REVEAL_MS, TimeUnit.MILLISECONDS);
         readTracks(out, ticket);
+        if ("playlists".equals(row)) cassette(out, ticket);
+    }
+
+    /**
+     * A playlist that comes out is a cassette, and it plays at once. While it is out the player is read
+     * now and then, so that the tape stands where the playlist is.
+     */
+    private void cassette(Map<String, Object> out, int ticket) {
+        if (tapeRead != null) tapeRead.cancel(false);
+        tapeRead = timer.scheduleAtFixedRate(this::wind, TAPE_MS, TAPE_MS, TimeUnit.MILLISECONDS);
+        if (host == null || player.isEmpty()) return;
+        readEntity((ok, data, error) -> started(ok, data, out, ticket));
+    }
+
+    /**
+     * The cassette plays: the playlist is started, or gone on with where it was paused. While the
+     * player plays it already, nothing happens.
+     */
+    private synchronized void started(boolean ok, Object data, Map<String, Object> out, int ticket) {
+        if (host == null || album != out || ticket != opened) return;
+        String state = ok ? stateOf(data) : "";
+        if (playsThis(data) && ("playing".equals(state) || "paused".equals(state))) {
+            // It plays already, or waits paused: nothing is started. The queue says where the tape stands.
+            if ("paused".equals(state)) call("media_play", Collections.<String, Object>emptyMap());
+            played = true;
+            readQueueSoon();
+            return;
+        }
+        playAlbum();
+    }
+
+    /** Reads the player for where the tape stands. */
+    private void wind() {
+        if (host == null || album == null) return;
+        readEntity((ok, data, error) -> wound(ok, data));
+    }
+
+    /**
+     * Where the tape of the playlist that is out stands: the tracks before the one that plays, in the
+     * order the player plays them, which is the queue's where it is known. The view adds how far the
+     * track that plays has got.
+     */
+    private synchronized void wound(boolean ok, Object data) {
+        if (host == null || album == null || !"playlists".equals(album.get("tab"))) return;
+        String now = ok ? text(attributes(data).get("media_content_id")) : "";
+        if (now.isEmpty() || !playsThis(data)) return;
+        long stood = 0;
+        boolean found = false;
+        if (queueUris.isEmpty() || queueDropped) {
+            for (Map<String, Object> track : allTracks) {
+                if (found) break;
+                found = text(track.get("uri")).equals(now);
+                if (!found) stood += length(text(track.get("uri")));
+            }
+        } else {
+            for (String uri : queueUris) {
+                if (found) break;
+                found = uri.equals(now);
+                if (!found) stood += length(uri);
+            }
+        }
+        // A track the list does not know says nothing about where the tape is.
+        if (!found || stood == before) return;
+        before = stood;
+        album.put("before", Long.valueOf(before));
+        publishAlbum();
+    }
+
+    private long length(String uri) {
+        Long seconds = trackLengths.get(uri);
+        return seconds == null ? 0 : seconds.longValue();
     }
 
     /** The view has drawn the narrow cover: the item that is out may unfold. */
@@ -1109,6 +1196,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private void readTracks(Map<String, Object> out, int ticket) {
         trackSeconds = 0;
         trackMappings.clear();
+        trackLengths.clear();
         readTracks(out, ticket, 0, true);
     }
 
@@ -1151,6 +1239,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             if (title.isEmpty()) continue;
             long length = whole(track.get("duration"));
             trackSeconds += length;
+            trackLengths.put(text(track.get("uri")), Long.valueOf(length));
             Map<String, Object> line = new LinkedHashMap<>();
             line.put("n", Integer.valueOf(allTracks.size() + 1));
             line.put("title", clip(title, 120));
@@ -1169,6 +1258,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         meta.append(allTracks.size()).append(allTracks.size() == 1 ? " track" : " tracks");
         if (trackSeconds > 0) meta.append(" \u00b7 ").append(Math.round(trackSeconds / 60.0)).append(" min");
         album.put("meta", meta.toString());
+        // How long the tape of a playlist is, for the cassette it is shown as.
+        if ("playlists".equals(album.get("tab"))) album.put("length", Long.valueOf(trackSeconds));
         String[] sources = sources(trackMappings);
         album.put("badge", sources[0]);
         album.put("q", sources[1]);
@@ -1182,6 +1273,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         album.remove("short");
         listed(ticket, 0);
+        // The tape of a cassette stands where the track that plays is, once the list knows its tracks.
+        if (first) wind();
         // A full page says that more may come.
         if (sent.size() >= TRACK_PAGE && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
     }
@@ -1433,6 +1526,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         queueUris.clear();
         queueUris.addAll(uris);
         publishTracks();
+        // The order the player plays may have changed, and with it where the tape stands.
+        wind();
     }
 
     private static String stateOf(Object data) {
@@ -1537,7 +1632,11 @@ public final class MusicShelfPlugin implements KioskPlugin {
         revealing = null;
         if (listing != null) listing.cancel(false);
         listing = null;
+        if (tapeRead != null) tapeRead.cancel(false);
+        tapeRead = null;
+        before = 0;
         allTracks.clear();
+        trackLengths.clear();
         queueUris.clear();
         queueDropped = false;
         tfrom = 0;
