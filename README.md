@@ -60,7 +60,7 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   artist. There are twelve symbols, one per family of music: a guitar for rock, a microphone for hip
   hop, a note for pop, a saxophone for jazz and so on. Music Assistant rarely has a genre for an album
   itself, so an album takes the genre of its artist; an album by someone without a genre has the album
-  symbol.
+  symbol. A playlist has a cassette for its symbol.
 - **The letter index** under the shelf starts the row with the items under that letter. Tap the letter
   again and the row starts at the beginning of its page. Letters without an item are dimmed.
 - **Dark or light.** The shelf stands in a dark room or in daylight, as you choose, or as the kiosk
@@ -75,6 +75,18 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   The spines after it take a little more of the
   width than the tracks, in a row that does not scroll; what does not fit of it leaves the screen.
   A tap on the spine only opens the item. Playback starts from play, from the cover or from a track.
+  A playlist is the exception: it plays at once, as a cassette does.
+- **Playlists are cassettes.** They stand on the shelf as spines, as the albums do. A tap on one brings
+  a cassette out where its spine stood, and it plays at once: started when the player plays something
+  else or nothing, gone on with where it was paused, and left alone while it plays already. The
+  cassette's label names the playlist over a band in the playlist's colors, and says how many tracks
+  it has and how long it is, as the length of a tape: C60, C90 or C120. Its keys are previous, play
+  or pause, next and shuffle; mute and the volume stand under it. While the playlist plays the reels
+  turn, the one with less tape faster, and the tape winds from the left reel to the right one as the
+  playlist goes on, in the order the player plays it. Put back, the cassette winds back to its start.
+  Beside it the tracks stand on a card in the playlist's colors. The cassette is as wide as the shelf
+  is tall allows, and on a tall shelf it leaves the tracks their room. A drawing cannot show a
+  picture from the network, so the cassette has no cover: its label is writing.
 - **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
 - **Playing:** the play button pauses what plays, goes on with the album where it was paused, and
   starts the album when the player plays something else or nothing. Previous and next skip within the
@@ -95,13 +107,13 @@ its own and a major release of its own. See [Roadmap](#roadmap).
 
 ## Roadmap
 
-Every kind of library gets a shelf of its own, the way it looks in a real one. Albums are there; the
-others follow one after the other, each in a major release of its own.
+Every kind of library gets a shelf of its own, the way it looks in a real one. Albums and playlists
+are there; the others follow one after the other, each in a major release of its own.
 
 | Kind of library | Its shelf | |
 | --- | --- | --- |
 | Albums | CDs on a shelf, their spines side by side | Done. This is what Music Shelf shows today. |
-| Playlists | Cassettes in a cassette deck | Next. |
+| Playlists | Cassettes in a rack; one that is taken out plays | Done. |
 | Podcasts | Magazines in a rack | Planned. |
 | Audiobooks | Books in different heights, widths and colors | Planned. |
 | Radio stations | A look of their own | Planned. |
@@ -222,6 +234,7 @@ a gesture or Home Assistant can run them.
   that shows, where the first place is the spine that turns back on every page but the first. The
   height says how tall the shelf is, which the spine's tap passes on so the cover is made as wide;
   without it the view takes a guess. A row that does not show is shown from its start first.
+  A playlist that comes out plays at once.
 - `ks://plugin/music-shelf/close` puts an item back, and the music goes on.
 - `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
 - `ks://plugin/music-shelf/pause` pauses, or goes on.
@@ -240,13 +253,18 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   list as card data, which the host takes 64 KB of for everything together, and the whole library
   stays in the plugin.
   It starts an album at one track and adds tracks with `player_queues/play_media`, and it reads the
-  queue for the shuffled order.
+  queue for the shuffled order. While a playlist is out it reads the player's entity every four
+  seconds, so that the tape of the cassette stands where the playlist is: the plugin says how long
+  the tape is and how far the tracks before the one that plays reach, and the view adds how far
+  that track has got.
 - Every control of the view is a dashboard link to one of the plugin's commands. So the plugin knows
   when the item was last touched, and it puts it back when nobody touched it for a while.
 - `tools/stage.py` writes the stage, with the template blocks of Kiosk Satellite, to
   `assets/views/music-shelf.json` and to `assets/cards/music-shelf.json`: the same stage for the view
   and for the card. The template language has no include, so what is drawn more than once is a
-  repeat: the shelf is one drawing over the whole row, and the letter index another.
+  repeat: the shelf is one drawing over the whole row, and the letter index another. The cassette
+  is a drawing too, with channels: its reels turn and its tape winds by the engine itself, and
+  nothing reaches the plugin per frame.
 - `tools/PlayHarness.java` drives the plugin without a device.
 - `tools/ms_check.dart` works every expression of the stage out with the expression engine of Kiosk
   Satellite itself. It has to stand in a checkout of the app to reach the engine; see its first lines.
@@ -259,7 +277,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 112 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 116 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 
@@ -294,6 +312,11 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
   worked out, so its stops that depend on the drawing are one expression.
 - A stroke takes a gradient too. So the accent over the head of a spine is the stroke of the spine
   itself, clear but for its first few pixels.
+- A `flex` share is a number, not an expression. So beside a cassette, which is wider than a cover,
+  the spines after the item stand in a row of their own with a smaller share, and the row of the
+  albums is hidden.
+- The text of a drawing is never cut with an ellipsis and does not wrap. So the name on a cassette
+  is counted in characters: smaller from 33, cut with an ellipsis from 41.
 - A scroll keeps its position while the template is redrawn, and starts over when it is hidden and shown
   again. Only content narrower than the screen brings it back to its start. So after a jump the plugin
   shows four spines first and the rest of the row a moment later, the shelf stays under the item that

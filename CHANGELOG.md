@@ -4,6 +4,45 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-25
+
+Checked without a device so far: `python tools/test.py`, `tools/ms_check.dart` and
+`tools/ms_render_test.dart`.
+
+### Added
+
+- **Playlists are cassettes.** A playlist stands on the shelf as a spine, as an album does, with a
+  cassette for its symbol. A tap on it brings a cassette out where its spine stood. The cassette is
+  drawn after the idea of a cassette, in Music Shelf's own hand: a label that names the playlist over
+  a band in the playlist's colors, which says where the playlist comes from, how many tracks it has
+  and how long it is as the length of a tape, C60, C90 or C120; a window with two reels; and the
+  keys previous, play or pause, next and shuffle. While the playlist plays the hubs turn, the one
+  with less tape faster, and the tape winds from the left reel to the right one as the playlist goes
+  on, in the order the player plays it; put back, the cassette winds back to its start. Mute and the
+  volume stand under it, and the tracks beside it on a card in the playlist's colors.
+- The readings of the **Show readings** setting say whether a cassette is out, how wide it is and
+  where its tape stands.
+
+### Changed
+
+- **A playlist that comes out plays at once.** An album still only opens by a tap on its spine. The
+  playlist is started when the player plays something else or nothing, gone on with where it was
+  paused, and left alone while it plays already. The same goes for `open/playlists/<place>/<height>`
+  from a gesture or from Home Assistant.
+- While a playlist is out the plugin reads the player's entity every four seconds, to follow the
+  track that plays for the tape. For an album it reads it only when a control is used.
+- The cassette is as wide as the shelf is tall allows, and on a tall shelf it is narrower than that,
+  so that its tracks keep their room beside it. The spines after it take less of the room than they
+  do beside an album.
+- The template is 43.9 KB. It was 31.7 KB. A card's template may be 64 KB.
+
+### Limits
+
+- A drawing cannot show a picture from the network, so the cassette has no cover. Its label is
+  writing.
+- The tape follows the track that plays: the plugin reads the player every four seconds, so a change
+  of the track shows within four seconds.
+
 ## [0.4.7] - 2026-12-24
 
 Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10.

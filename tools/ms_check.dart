@@ -29,6 +29,14 @@ class Scope implements TemplateScope, TemplateFailures {
     if (fn == 'state') return playerState;
     if (fn == 'attr') return attributes['${args[0]}.${args[1]}'];
     if (fn == 'name') return 'Kitchen';
+    if (fn == 'alpha') {
+      // A color made see-through, as the app does; here as the text a color is written as.
+      final color = '${args[0]}'.replaceFirst('#', '');
+      final a = args.length > 1 ? (args[1] as num).toDouble() : 1;
+      if (color.length != 6) return args[0];
+      return 'rgba(${int.parse(color.substring(0, 2), radix: 16)}, ${int.parse(color.substring(2, 4), radix: 16)}, '
+          '${int.parse(color.substring(4, 6), radix: 16)}, $a)';
+    }
     if (!basics.contains(fn)) {
       problems.add('no function $fn');
       return null;
@@ -114,7 +122,8 @@ void walk(Map node, Scope scope, String where) {
   }
 }
 
-/// The drawing of a vector: its operations, with those of a group and of a repeat inside.
+/// The drawing of a vector: its operations, with those of a group and of a repeat inside. A repeat
+/// names its item as the app does: by "as", or item.
 void ops(List list, Scope scope, String where) {
   for (var i = 0; i < list.length; i++) {
     final op = list[i];
@@ -125,7 +134,7 @@ void ops(List list, Scope scope, String where) {
       final inner = op['ops'];
       if (items is List && inner is List) {
         for (var n = 0; n < math.min(items.length, 4); n++) {
-          ops(inner, scope.with_({'item': items[n], 'index': n}), '$where[$i].items[$n]');
+          ops(inner, scope.with_({'${op['as'] ?? 'item'}': items[n], 'index': n}), '$where[$i].items[$n]');
         }
       }
       continue;
@@ -172,11 +181,14 @@ List<Object?> tracks({bool pages = false}) => [
       if (pages) line(true),
     ];
 
-Map<String, Object> album(int i, {bool opening = false, int? height = 272, bool pages = false}) => {
-      'uri': 'library://album/$i', 'name': 'Album $i', 'sub': 'Artist $i',
+Map<String, Object> album(int i,
+        {bool opening = false, int? height = 272, bool pages = false, String tab = 'albums', String? name}) => {
+      'uri': 'library://album/$i', 'name': name ?? 'Album $i', 'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
       'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
-      'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, if (height != null) 'h': height,
+      'sv': ['#8CCBFF'], 'tab': tab, 'i': i, if (height != null) 'h': height,
+      // A playlist's tape: how long it is, and the tracks before the one that plays.
+      if (tab == 'playlists') 'length': 3000, if (tab == 'playlists') 'before': 1500,
       if (opening) 'opening': true, 'loading': false, 'meta': '1999 · 12 tracks · 40 min',
       'tracks': tracks(pages: pages),
       'badge': 'Music Assistant', 'q': 'FLAC 24/96',
@@ -191,7 +203,7 @@ Map<String, Object> album(int i, {bool opening = false, int? height = 272, bool 
 /// card there is no header of Kiosk Satellite: the view is only a name, the settings are the card's,
 /// and the dashboard's row height says whether the screen is short.
 void draw(Map template, Map<String, Object?> data, String layout, String playerState,
-    {bool shuffled = false, int inset = 60, bool card = false, bool bare = false}) {
+    {bool shuffled = false, int inset = 60, bool card = false, bool bare = false, String? plays}) {
   if (card) {
     // A card gets the settings of the dashboard, not of the plugin: the plugin tells the player along.
     final library = data['library'];
@@ -205,7 +217,7 @@ void draw(Map template, Map<String, Object?> data, String layout, String playerS
     '$entity.media_title': 'Track 2',
     '$entity.media_content_id': 'library://track/2',
     '$entity.media_album_name': 'Album 7',
-    '$entity.media_playlist': '',
+    '$entity.media_playlist': plays ?? '',
     '$entity.media_channel': '',
     '$entity.media_position': 83,
     '$entity.media_duration': 200,
@@ -219,7 +231,11 @@ void draw(Map template, Map<String, Object?> data, String layout, String playerS
     'size': {'row': layout == 'short' ? 48 : 56, 'title': 16.5, 'gap': 6},
     'config': card ? {} : {'player': entity, 'debug': false},
     'data': data,
-    'anim': {'a': 5.0, 'b': 9.0, 'c': 12.0},
+    'anim': {
+      'a': 5.0, 'b': 9.0, 'c': 12.0,
+      // The channels of the cassette: where the tape stands and how far each reel has turned.
+      'tape': 0.62, 'slow_left': 40.0, 'fast_left': 10.0, 'fast_right': 20.0, 'slow_right': 30.0,
+    },
     'value': 0.5,
   }, problems, attributes, playerState);
   walk(template, scope, layout);
@@ -241,7 +257,7 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
         for (var i = 0; i < (pages ? 2 : 9); i++) item(i),
         if (pages) turning(true),
       ],
-      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova'}],
+      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova', 'gi': 'mdi:cassette'}],
       'radios': <Object?>[],
       'tab': tab, 'letter': '', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
       'loading': false, 'last': 'open [albums, 7, 272]',
@@ -259,6 +275,17 @@ void main(List<String> args) {
     draw(template, {'library': library(), 'album': album(7)}, layout, 'playing', shuffled: true);
     draw(template, {'library': library(start: 4), 'album': album(8)}, layout, 'playing');
     draw(template, {'library': library(tab: 'playlists'), 'album': album(1)}, layout, 'playing');
+    // A playlist that is out is a cassette: playing, paused, just pulled out, and with no length known.
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'Playlist 1')}, layout,
+        'playing', plays: 'Playlist 1');
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'Playlist 1')}, layout,
+        'paused', plays: 'Playlist 1');
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'Playlist 1')}, layout,
+        'playing', plays: 'Playlist 1', shuffled: true);
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'A Very Long Name Of A Playlist', opening: true)}, layout,
+        'idle');
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'Playlist 1')}, layout,
+        'idle');
     draw(template, {'library': library(tab: 'radios')}, layout, 'idle');
     // A page between others, and a track list between other pages.
     draw(template, {'library': library(pages: true, start: 1)}, layout, 'idle');
@@ -280,6 +307,8 @@ void main(List<String> args) {
     draw(template, {'library': library(), 'album': album(1)}, layout, 'playing', card: true);
     draw(template, {'library': library(), 'album': album(7)}, layout, 'paused', card: true, shuffled: true);
     draw(template, {'library': library(tab: 'playlists'), 'album': album(1)}, layout, 'playing', card: true);
+    draw(template, {'library': library(tab: 'playlists'), 'album': album(1, tab: 'playlists', name: 'Playlist 1')}, layout,
+        'playing', card: true, plays: 'Playlist 1');
   }
   draw(template, {'library': null, 'album': null}, 'short', 'idle', card: true);
   for (final layout in ['short', 'medium']) {
@@ -295,7 +324,9 @@ void main(List<String> args) {
   // A few values as the view works them out, to read.
   stdout.writeln('$expressions expressions worked out.');
   for (final where in seen.keys) {
-    if (where.endsWith('.coverW') || where.contains('.text') || where.contains('.navigation_path')) {
+    if (where.endsWith('.coverW') || where.endsWith('.cassetteW') || where.endsWith('.side') || where.endsWith('.tapeLen')
+        || where.endsWith('.face') || where.endsWith('.soft') || where.contains('.text')
+        || where.contains('.navigation_path')) {
       final out = seen[where];
       var shown = seen[where];
       if (shown is Map) shown = shown['navigation_path'] ?? shown['text'];
