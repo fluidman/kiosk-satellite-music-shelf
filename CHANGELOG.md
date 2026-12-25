@@ -47,6 +47,9 @@ Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10. Checked with
   its provider gives it, where Music Assistant names it `library://track/<item>`: so the plugin
   tells whether the player plays the playlist that is out by the track that plays, by its URI or by
   that id, and publishes it as `plays`.
+- The check of Community Plugins is no longer in `tools/`: it is part of the plugin SDK, and the
+  directory runs it on every release. `python tools/test.py` checks instead that a built package
+  holds the manifest of its version, its code, the assets of the tree as they are, and nothing else.
 - The template is 48.3 KB. It was 31.7 KB. A card's template may be 64 KB.
 
 ### Limits

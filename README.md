@@ -131,8 +131,8 @@ Also planned: a search.
 
 ### Community Plugins (Recommended)
 
-Once Music Shelf is listed in [Community Plugins](https://kiosksatellite.com/plugins/), the button
-below opens it in your Kiosk Satellite, where you review it and choose **Trust and install**.
+Music Shelf is listed in [Community Plugins](https://kiosksatellite.com/plugins/): the button below
+opens it in your Kiosk Satellite, where you review it and choose **Trust and install**.
 
 [![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=fluidman/kiosk-satellite-music-shelf)
 
@@ -364,13 +364,14 @@ published. The Build workflow runs the tests on every push and on every pull req
 changes only through a pull request whose build passed. The badges at the top of the README are read
 live from shields.io: one names the latest release, the other says how the last build on `main` went.
 
-To be listed in [Community Plugins](https://kiosksatellite.com/plugins/), the repository needs a
-license file GitHub recognizes, such a release, this README with its Installation section, and the
-icon `assets/icon.png` that the manifest names. Run the check of the directory first, then open a
-*Submit a plugin* issue on [kiosk-satellite-plugins](https://github.com/jxlarrea/kiosk-satellite-plugins):
+Music Shelf is listed in [Community Plugins](https://kiosksatellite.com/plugins/). The directory
+picks up the latest stable release twice a day and checks it by the rules of Kiosk Satellite; a
+release that fails them drops out of the directory until a good release fixes it. That check is part
+of the [Kiosk Satellite plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins) and not of
+this repository. To run it on the latest release, do so from a clone of the SDK:
 
 ```sh
-python tools/community_plugins.py check https://github.com/fluidman/kiosk-satellite-music-shelf
+python3 tools/community_plugins.py check https://github.com/fluidman/kiosk-satellite-music-shelf
 ```
 
 ## License
