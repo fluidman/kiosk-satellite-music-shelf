@@ -32,7 +32,10 @@ next to it.
 - Works as a view or as a dashboard card.
 
 Radio stations are on the shelf too. They get their own look later, as do podcasts, audiobooks and
-a search. Every release is tested on an Echo Show 5 (1st gen) and a Lenovo Smart Display 10.
+a search.
+
+Music Shelf was written with the help of AI. Every release is thoroughly tested on an Echo Show 5
+(1st gen) and a Lenovo Smart Display 10.
 
 <img src="docs/cassette-tall-shelf.png" alt="The light look, on a Lenovo Smart Display 10" width="788">
 
@@ -106,5 +109,3 @@ Apache-2.0. The build tools and the SDK come from the
 The look is inspired by [MASS](https://github.com/MrEcosse/MASS) by Beyond the Veg. Music Shelf
 contains none of its code, artwork or text, and is not affiliated with MASS, Kiosk Satellite, Music
 Assistant or Home Assistant.
-
-Music Shelf was written with the help of an AI coding assistant (ZCode).
