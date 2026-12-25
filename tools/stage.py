@@ -648,7 +648,7 @@ def details():
                      ]}},
                 ]},
                 # A playlist from a service shows its cover beside its name, as the paper in a
-                # cassette's case does. One of the library's own has none to show.
+                # cassette's case does. A person's own has none to show.
                 {'type': 'row', 'align': 'center', 'gap': e('compact ? 10 : 16'), 'children': [
                     {'type': 'box', 'visible': e('cover'), 'width': e('compact ? 52 : 88'),
                      'height': e('compact ? 52 : 88'), 'radius': e('compact ? 6 : 10'), 'clip': True,
@@ -824,8 +824,8 @@ def build():
             'dim': e('cassette ? alpha(data.album.fg ?? muted, .72) : muted'),
             'rule': e('cassette ? alpha(data.album.fg ?? ink, .16) : line'),
             'accent': e(f"cassette ? (data.album.ac ?? '{ACCENT}') : '{ACCENT}'"),
-            # A playlist the user made is in the library itself; one from a service has a cover.
-            'own': e("cassette && contains(data.album.uri ?? '', 'library://')"),
+            # A playlist a service made shows its cover in its cassette's label; one a person made has none.
+            'own': e('cassette && data.album.official != true'),
             'cover': e('cassette && !own && data.album.img != null'),
         },
         'children': [

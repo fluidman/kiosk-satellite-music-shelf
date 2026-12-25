@@ -282,7 +282,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 119 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 120 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 

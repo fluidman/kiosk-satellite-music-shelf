@@ -185,7 +185,8 @@ Map<String, Object> album(int i,
         {bool opening = false, int? height = 272, bool pages = false, String tab = 'albums', String? name,
         bool own = true}) => {
       // A playlist is in the library itself, or one of a service's, which has a cover.
-      'uri': tab == 'playlists' ? (own ? 'library://playlist/$i' : 'spotify://playlist/$i') : 'library://album/$i',
+      'uri': tab == 'playlists' ? 'library://playlist/$i' : 'library://album/$i',
+      if (tab == 'playlists' && !own) 'official': true,
       'name': name ?? 'Album $i', 'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
       'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,

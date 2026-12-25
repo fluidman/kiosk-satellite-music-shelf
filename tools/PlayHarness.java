@@ -280,7 +280,7 @@ public final class PlayHarness {
                 for (int i = offset; i < Math.min(offset + limit, count); i++) {
                     if (!albums) {
                         out.add(command.contains("playlists")
-                            ? map("uri", "library://playlist/" + i, "name", "Playlist " + i, "owner", "Nova",
+                            ? map("uri", "library://playlist/" + i, "name", "Playlist " + i, "owner", i == 3 ? "Spotify" : "Nova",
                                   "item_id", String.valueOf(i), "provider", "library")
                             : map("uri", "library://radio/" + i, "name", "Radio " + i,
                                   "item_id", String.valueOf(i), "provider", "library"));
@@ -778,6 +778,8 @@ public final class PlayHarness {
         ask("open", "playlists", String.valueOf(place(playlists, "Playlist 3")));
         pause(1500);
         check(host.services.isEmpty(), "a cassette that plays already is left alone, got " + host.services);
+        check(Boolean.TRUE.equals(album().get("official")) && !row("playlists").get(place(playlists, "Playlist 2")).toString().contains("official"),
+              "a playlist a service made is told apart from a person's, got " + album().get("official"));
         check(((Number) album().get("before")).longValue() == 450L,
               "the tape stands behind the first track of the queue, got " + album().get("before"));
         // Not every Music Assistant names the playlist in the player's entity, and the entity names a
