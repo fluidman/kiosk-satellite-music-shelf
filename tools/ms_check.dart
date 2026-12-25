@@ -254,7 +254,8 @@ void draw(Map template, Map<String, Object?> data, String layout, String playerS
       '${failed.isEmpty ? 'all worked out' : failed.join(' | ')}');
 }
 
-Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, bool pages = false}) => {
+Map<String, Object?> library({String tab = 'albums', int window = 1, int start = 0, bool pages = false,
+    List<Object?>? rows, int rowsLong = 9, bool menu = false}) => {
       // A page with a spine that turns at each end, as every page but the first and the last has.
       'albums': [
         if (pages) turning(false),
@@ -265,6 +266,14 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
       'radios': <Object?>[],
       'tab': tab, 'letter': '', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
       'loading': false, 'last': 'open [albums, 7, 272]',
+      // The rows that have content, each with its name on the switch, and whether their list is open.
+      'rows': rows ?? [
+        ['albums', 'ALBUMS'],
+        ['playlists', 'PLAYLISTS'],
+      ],
+      // How many letters the longest of their names has, and whether their list is open.
+      'rowsLong': rowsLong,
+      'menu': menu,
     };
 
 void main(List<String> args) {
@@ -312,6 +321,19 @@ void main(List<String> args) {
   draw(template, {'library': library(), 'album': album(2, height: 640)}, 'medium', 'playing', inset: 64);
   draw(template, {'library': library(), 'album': album(2)}, 'medium', 'idle', inset: 64);
 
+  // The switch of the rows: too wide for a narrow screen, with its list open and closed; open on a
+  // card; and a library with one row, where nothing of the switch stands.
+  final wide = [
+    ['albums', 'ALBUMS'],
+    ['playlists', 'PLAYLISTS'],
+    ['podcasts', 'PODCASTS'],
+    ['radios', 'RADIO'],
+  ];
+  draw(template, {'library': library(rows: wide)}, 'narrow', 'idle');
+  draw(template, {'library': library(rows: wide, menu: true)}, 'narrow', 'idle');
+  draw(template, {'library': library(rows: wide, menu: true)}, 'medium', 'idle', card: true);
+  draw(template, {'library': library(rows: [], menu: true)}, 'short', 'idle');
+
   // The same as a card on a native dashboard: no header, the player from the data.
   for (final layout in ['short', 'medium']) {
     draw(template, {'library': library()}, layout, 'idle', card: true);
@@ -337,7 +359,8 @@ void main(List<String> args) {
   stdout.writeln('$expressions expressions worked out.');
   for (final where in seen.keys) {
     if (where.endsWith('.coverW') || where.endsWith('.cassetteW') || where.endsWith('.side') || where.endsWith('.tapeLen')
-        || where.endsWith('.face') || where.endsWith('.soft') || where.contains('.text')
+        || where.endsWith('.face') || where.endsWith('.soft') || where.endsWith('.rowsWide') || where.endsWith('.drop')
+        || where.endsWith('.tabLabel') || where.contains('.text')
         || where.contains('.navigation_path')) {
       final out = seen[where];
       var shown = seen[where];

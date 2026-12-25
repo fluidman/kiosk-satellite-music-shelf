@@ -48,7 +48,7 @@ TARGETS = (ROOT / 'assets' / 'views' / 'music-shelf.json', ROOT / 'assets' / 'ca
 LINK = 'ks://plugin/music-shelf/'
 # The shelf's own buttons. Each runs as press/<button>, so that they are one declared command.
 BUTTONS = {'refresh', 'play', 'track', 'hold', 'cancel', 'playnext', 'append',
-           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle'}
+           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows'}
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 ACCENT = '#F2603A'   # play, progress and the letter that is on, in both looks
@@ -249,18 +249,61 @@ def opened():
     ]}
 
 
-def tab(key, label):
+def switchPill(text, on, tap):
+    """A pill of the switch of the rows: a label on a rounded ground, filled where on holds."""
     return {'type': 'box', 'radius': 999, 'padding': e('compact ? [5, 10] : [6, 12]'),
-            'fill': e(f"tab == '{key}' ? chipOn : '{CLEAR}'"), 'tap': link('open', key),
-            'child': {'type': 'text', 'text': label, 'size': e('compact ? 11 : 14'), 'spacing': 1.2,
-                      'weight': e(f"tab == '{key}' ? 'semibold' : 'medium'"),
-                      'color': e(f"tab == '{key}' ? ink : muted")}}
+            'fill': e(f"{on} ? chipOn : '{CLEAR}'"), 'tap': tap,
+            'child': {'type': 'text', 'text': text, 'size': e('compact ? 11 : 14'), 'spacing': 1.2,
+                      'weight': e(f"{on} ? 'semibold' : 'medium'"), 'color': e(f'{on} ? ink : muted')}}
 
 
 def tabs():
-    return {'type': 'box', 'radius': 999, 'fill': c('chip'), 'border': c('chipOn'), 'padding': 4,
-            'child': {'type': 'row', 'gap': 2, 'align': 'center',
-                      'children': [tab('albums', 'ALBUMS'), tab('playlists', 'PLAYLISTS'), tab('radios', 'RADIO')]}}
+    """The switch of the rows: a pill for each row that has content, as the plugin names them. Where
+    they would be too wide for the screen, one pill names the row that shows and opens the list of
+    the rows, which rowsList() draws. Nothing stands there while there is one row alone."""
+    ground = {'type': 'box', 'radius': 999, 'fill': c('chip'), 'border': c('chipOn'), 'padding': 4}
+    switch = {'type': 'repeat', 'items': e('rows'), 'direction': 'row', 'gap': 2,
+              'template': switchPill(e('item[1]'), 'item[0] == tab', link('open', e('item[0]')))}
+    chosen = {**ground, 'fill': c('chipOn'), 'tap': link('rows'),
+              'child': {'type': 'row', 'gap': e('compact ? 3 : 4'), 'align': 'center', 'children': [
+                  {'type': 'text', 'text': e('tabLabel'), 'size': e('compact ? 11 : 14'), 'spacing': 1.2,
+                   'weight': 'semibold', 'color': c('ink')},
+                  icon('mdi:chevron-down', e('compact ? 15 : 18'), c('muted')),
+              ]}}
+    return {'type': 'stack', 'visible': e('len(rows) > 1'), 'children': [
+        {**ground, 'visible': e('!drop'), 'child': switch},
+        {**chosen, 'visible': e('drop')},
+    ]}
+
+
+def rowsList():
+    """The list of the rows, open where the switch is too wide for the screen and was tapped. A scrim
+    closes it from anywhere, and the strip above the shelf too, where the switch stands under it. The
+    list hangs from the strip where the switch stands: in the middle in a view, at the left on a card.
+    Its width is worked out from the longest name: the repeat that draws the rows stretches them to
+    the width it is given, and in a row without a width of its own that is endless."""
+    entry = {'type': 'box', 'radius': e('compact ? 10 : 12'), 'padding': e('compact ? [7, 14] : [8, 16]'),
+             'fill': e(f"item[0] == tab ? chipOn : '{CLEAR}'"), 'tap': link('open', e('item[0]')),
+             'child': {'type': 'text', 'text': e('item[1]'), 'size': e('compact ? 12 : 15'), 'spacing': 1.2,
+                       'weight': e("item[0] == tab ? 'semibold' : 'medium'"),
+                       'color': e('item[0] == tab ? ink : paper')}}
+    sheet = {'type': 'box', 'width': e('listW'), 'radius': e('compact ? 14 : 18'), 'fill': c('chip'),
+             'border': c('chipOn'), 'padding': 6,
+             'child': {'type': 'repeat', 'items': e('rows'), 'direction': 'column', 'gap': 2, 'template': entry}}
+    shut = link('rows')
+    return {'type': 'stack', 'visible': e('menu && drop'), 'children': [
+        {'type': 'box', 'position': EVERYWHERE, 'fill': e("alpha(dark ? '#000000' : '#FFFFFF', .45)"),
+         'tap': shut},
+        {'type': 'column', 'position': EVERYWHERE, 'gap': 0, 'align': 'stretch', 'children': [
+            {'type': 'box', 'height': e('strip'), 'tap': shut},
+            {'type': 'row', 'gap': 0, 'children': [
+                {'type': 'spacer', 'visible': e('chrome')},
+                {'type': 'box', 'padding': e('chrome ? 0 : (compact ? [0, 0, 0, 14] : [0, 0, 0, 16])'),
+                 'child': sheet},
+                {'type': 'spacer', 'visible': e('chrome')},
+            ]},
+        ]},
+    ]}
 
 
 def player():
@@ -281,7 +324,7 @@ def top():
     is drawn over the strip: there the rows stand at its left, refresh beside them and the player at
     its right, and the bar under the shelf is the letter index alone. What stands in the strip sits
     as the label does: a little under the middle of the strip."""
-    return {'type': 'box', 'height': e('max(inset, compact ? 52 : 60)'),
+    return {'type': 'box', 'height': e('strip'),
             'padding': e('chrome ? (compact ? [14, 0, 6, 0] : [16, 0, 8, 0])'
                          ' : (compact ? [10, 14, 2, 14] : [12, 16, 4, 16])'),
             'child': {'type': 'stack', 'children': [
@@ -698,7 +741,8 @@ def readings():
                                      " + '  here ' + str(here) + '  last ' + (data.library.last ?? '')"
                                      " + '  at ' + (data.library.at ?? '')"
                                      " + '  cassette ' + str(cassette) + ' ' + str(cassetteW)"
-                                     " + '  side ' + str(round(side * 100))")}},
+                                     " + '  side ' + str(round(side * 100))"
+                                     " + '  rows ' + str(len(rows)) + ' ' + str(round(rowsWide)) + '/' + str(rowRoom)")}},
             ]}
 
 
@@ -735,6 +779,25 @@ def build():
             'pad': e('compact ? 10 : 16'),
             'hasPlayer': e("who != ''"),
             'tab': e("data.library.tab ?? 'albums'"),
+            # The height of the strip above the shelf, and the switch of the rows in it. The plugin
+            # names the rows that have content, each with its label. A letter of a label is about 8
+            # wide on a short screen and 10 otherwise, a pill has 20 or 24 around its label, and 2
+            # stand between the pills. What the screen has for them is known only by its layout
+            # class, so these are the least of each class, measured on the tested devices: in a view
+            # the label and the Close button of Kiosk Satellite take the ends of the strip, on a card
+            # refresh and the player do.
+            'strip': e('max(inset, compact ? 52 : 60)'),
+            'rows': e("data.library.rows ?? []"),
+            'rowsLong': e('data.library.rowsLong ?? 0'),
+            'menu': e('data.library.menu == true'),
+            'rowsWide': e('sum(map(rows, x => len(x[1]))) * (compact ? 8 : 10) + len(rows) * (compact ? 22 : 26) + 8'),
+            # The width of the list of the rows: its longest name, a letter 9 or 11 wide, and the
+            # room the list and its pills keep around their text.
+            'listW': e('rowsLong * (compact ? 9 : 11) + (compact ? 46 : 56)'),
+            'rowRoom': e("chrome ? (view.layout == 'narrow' ? 240 : view.layout == 'short' ? 420 : 560)"
+                         " : (compact ? 540 : 800)"),
+            'drop': e('len(rows) > 1 && rowsWide > rowRoom'),
+            'tabLabel': e("len(rows) > 0 ? (find(rows, x => x[0] == tab) ?? rows[0])[1] : ''"),
             'letter': e("data.library.letter ?? ''"),
             'letters': e(f"data.library.letters ?? '{ALPHABET}'"),
             # The row on the shelf, and where it starts because of the letter that is on.
@@ -846,6 +909,7 @@ def build():
                 {'type': 'box', 'height': 2, 'fill': c('edge')},
                 index(),
             ]},
+            rowsList(),
             readings(),
         ],
     }

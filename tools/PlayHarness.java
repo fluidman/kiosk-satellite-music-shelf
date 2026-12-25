@@ -179,6 +179,10 @@ public final class PlayHarness {
         volatile int cardShown;
         /** When the last changes were published, as Kiosk Satellite counts them. */
         final List<Long> changes = new ArrayList<>();
+        /** When set, Music Assistant has no radio station, as many a server has none. */
+        volatile boolean noRadios;
+        /** When set, a page of playlist tracks is too large for the host from 126 tracks on. */
+        volatile boolean heavy;
         /** What the host takes for all the data of a plugin together. */
         volatile int cap = 65536;
 
@@ -222,6 +226,12 @@ public final class PlayHarness {
         @Override
         public void maCall(String command, Map<String, Object> args, CommandCallback callback) {
             maCalls.add(command + " " + args);
+            // Kiosk Satellite refuses an answer over 512 KB as too_large. While heavy is set, a page of
+            // playlist tracks over 125 is that large, as a service's tracks are.
+            if (heavy && command.equals("music/playlists/playlist_tracks") && ((Number) args.get("limit")).intValue() > 125) {
+                later(() -> callback.onResult(false, null, "too_large"), 60);
+                return;
+            }
             later(() -> callback.onResult(true, answer(command, args), null), 60);
         }
 
@@ -273,7 +283,7 @@ public final class PlayHarness {
                 // A page of what was asked for, by limit and offset, as Music Assistant serves it.
                 libraryCalls.incrementAndGet();
                 boolean albums = command.contains("albums");
-                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : RADIOS;
+                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : noRadios ? 0 : RADIOS;
                 int limit = ((Number) args.get("limit")).intValue();
                 int offset = ((Number) args.get("offset")).intValue();
                 List<Object> out = new ArrayList<>();
@@ -852,6 +862,80 @@ public final class PlayHarness {
         // A change the host refused for the moment is tried again; what was given up on is in the log for good.
         check(host.logs.stream().noneMatch(line -> line.contains("does not fit") || line.contains("too large")),
               "nothing was given up on with the host: " + join(host.logs));
+
+        // The switch of the rows names the rows that have content alone, each with its label. Where it
+        // is too wide for the screen, the view shows one row and a list of the others: that list
+        // closes by choosing a row, and by itself.
+        check(Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
+                            Arrays.asList("radios", "RADIO")).equals(library().get("rows"))
+                  && Integer.valueOf(9).equals(library().get("rowsLong")),
+              "the switch names the three rows that have content, and the longest of their names: "
+              + library().get("rows") + ", " + library().get("rowsLong"));
+        ask("open", "radios");
+        pause(1100);
+        ask("press", "rows");
+        check(Boolean.TRUE.equals(library().get("menu")), "the list of the rows opens");
+        ask("press", "rows");
+        check(Boolean.FALSE.equals(library().get("menu")), "and closes again");
+        pause(1100);
+        ask("press", "rows");
+        ask("open", "playlists");
+        pause(600);
+        check(Boolean.FALSE.equals(library().get("menu")) && "playlists".equals(library().get("tab")),
+              "choosing a row closes the list: " + library().get("menu"));
+        pause(600);
+        ask("press", "rows");
+        pause(8500);
+        check(Boolean.FALSE.equals(library().get("menu")), "and it closes by itself after a while");
+        // A row that loses its items while it shows does not show any longer: the first with content does.
+        // A gesture may still show the empty row, and the switch names it then.
+        ask("open", "radios");
+        pause(1100);
+        host.noRadios = true;
+        ask("press", "refresh");
+        pause(1200);
+        check("albums".equals(library().get("tab"))
+                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS")).equals(library().get("rows")),
+              "a row without items is not on the switch, and the first with items shows: " + library().get("tab")
+              + ", " + library().get("rows"));
+        ask("open", "radios");
+        pause(1100);
+        check("radios".equals(library().get("tab")) && row("radios").isEmpty()
+                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"), Arrays.asList("radios", "RADIO"))
+                      .equals(library().get("rows")),
+              "a gesture shows the empty row, and the switch names it: " + library().get("rows"));
+        host.noRadios = false;
+        ask("press", "refresh");
+        pause(1200);
+        check("radios".equals(library().get("tab")) && row("radios").size() == RADIOS,
+              "the row stays once its items are back: " + library().get("tab"));
+
+        // Kiosk Satellite takes 512 KB for an answer. A playlist whose tracks are more in a page is asked
+        // for again in shorter pages, down to what the host takes; the next item starts with the long page.
+        plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "look", "Light", "server", ""));
+        ask("open", "playlists");
+        pause(1100);
+        host.heavy = true;
+        int calls = host.maCalls.size();
+        ask("open", "playlists", String.valueOf(place(row("playlists"), "Playlist 2")));
+        pause(2500);
+        List<String> asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        int shortPages = 0;
+        for (String call : asked) if (call.contains("playlist_tracks {item_id=2,") && call.contains("limit=125")) shortPages++;
+        check(album().get("trouble") == null && ((String) album().get("meta")).contains("520 tracks")
+                  && asked.contains("music/playlists/playlist_tracks {item_id=2, provider_instance_id_or_domain=library, limit=500}")
+                  && asked.contains("music/playlists/playlist_tracks {item_id=2, provider_instance_id_or_domain=library, limit=250}")
+                  && shortPages == 5
+                  && asked.contains("music/playlists/playlist_tracks {item_id=2, provider_instance_id_or_domain=library, limit=125, offset=500}"),
+              "a page too large for the host is halved until it is taken, and the item is read in those pages: " + asked);
+        check(inside((List<?>) album().get("tracks")).size() == 99, "the list shows a page of its tracks");
+        host.heavy = false;
+        calls = host.maCalls.size();
+        ask("open", "playlists", String.valueOf(place(row("playlists"), "Playlist 3")));
+        pause(1500);
+        check(host.maCalls.get(calls).endsWith("music/playlists/playlist_tracks {item_id=3, provider_instance_id_or_domain=library, limit=500}"),
+              "the next item is asked for in the long page again: " + host.maCalls.get(calls));
+        plugin.execute("close", map());
         plugin.stop();
         pause(200);
     }

@@ -4,9 +4,9 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 - `MusicShelfPlugin` reads the library with Music Assistant's `music/*/library_items` commands, 200
   items per page and up to 5000 per kind. It also reads the artists when few albums name a genre,
-  and the tracks of the open item, 500 at a time. It publishes one page of the shelf and one of the
-  track list as card data, which the host takes 64 KB of for everything together. The whole library
-  stays in the plugin.
+  and the tracks of the open item, 500 at a time. It publishes one page of the shelf, which rows
+  have content, and one page of the track list as card data, which the host takes 64 KB of for
+  everything together. The whole library stays in the plugin.
   It starts an album at one track and adds tracks with `player_queues/play_media`, and it reads the
   queue for the shuffled order. While a playlist is open, the plugin reads the player's entity every
   four seconds so the cassette's tape shows where the playlist is. The plugin reports the tape
@@ -35,7 +35,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 121 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 132 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 
@@ -124,6 +124,18 @@ instead:
   screen, where neither reaches, and refresh and the player stand in the bar under the shelf. Only
   the view has that strip. The card stands on a dashboard, which draws nothing over it, so there the
   rows stand at the left of the strip, refresh beside them and the player at its right.
+- The width of the screen is not given to an expression. `view.layout` only names its class: `narrow`
+  under 640 wide, `short` under 600 high, `roomy` otherwise. So whether the rows fit on the switch is
+  worked out from the class, with the least width that class has on a tested device.
+- A color written as `rgba(...)` inside an expression is read as a call of a function the engine
+  does not have, and the value is null. As a string it is a color: `'rgba(0, 0, 0, 0)'`.
+- A column keeps each child at its own width; `align: stretch` makes them as wide as the column. A
+  `repeat` in a column stretches its items to the width it is given. In a row, where a block without
+  a width of its own has endless room, that width is endless: the text is drawn and nothing around
+  it. So the list of the rows is a box with a width of its own.
+- Kiosk Satellite takes 512 KB for the answer of one Music Assistant command, and answers `too_large`
+  beyond that. The tracks of an item are asked for 500 at a time, and where that is too large the
+  page is halved until it is taken.
 
 ## Tested devices
 
