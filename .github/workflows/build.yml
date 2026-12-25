@@ -3,8 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-permissions:
-  contents: write  # the step at the end writes the badge of the README that says how the build went
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -18,21 +16,7 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Install Android build tools
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      # The README's badges are read live from shields.io, so the build commits nothing. It runs on
+      # every pull request too: main takes only changes whose build passed.
       - name: Test
         run: python3 tools/test.py
-      # The README's build badge says how this build went. It is only committed when it changes, so
-      # a repository whose builds pass has no badge commits. A failed badge is never a failed build.
-      - name: Badge of the README
-        if: always() && github.event_name == 'push' && job.status != 'cancelled'
-        continue-on-error: true
-        env:
-          STATUS: ${{ job.status }}
-        run: |
-          python3 tools/badge.py --build "$STATUS"
-          if git diff --quiet -- docs/badge-build.svg; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/badge-build.svg
-          git commit -m "Badge: build $STATUS"
-          git pull --rebase
-          git push
