@@ -81,7 +81,7 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
         for (var i = 0; i < count; i++) item(i),
         if (pages) turning(true),
       ],
-      'playlists': [for (var i = 0; i < 3; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova', 'gi': 'mdi:cassette'}],
+      'playlists': [for (var i = 0; i < 5; i++) {...item(i), 'name': 'Playlist $i', 'sub': 'Nova', 'gi': 'mdi:cassette'}],
       'radios': <Object?>[],
       'tab': tab, 'letter': 'C', 'start': start, 'window': window, 'letters': 'ABCDEFGHIJ',
       'loading': false, 'last': 'open [albums, 7, 272]',
@@ -92,7 +92,8 @@ Map<String, Object?> library({String tab = 'albums', int window = 1, int start =
 /// the tracks come once more in the order of the queue, as the plugin sends them. A playlist brings
 /// the length of its tape and the tracks before the one that plays.
 Map<String, Object?> album(int i, {bool playlist = false}) => {
-      'uri': 'library://album/$i', 'name': playlist ? 'Chill Out' : 'Album $i', 'sub': 'Artist $i',
+      'uri': playlist ? 'library://playlist/$i' : 'library://album/$i', 'name': playlist ? 'Chill Out' : 'Album $i',
+      'sub': 'Artist $i',
       'img': 'http://192.168.1.10:8095/imageproxy/front$i?size=512&fmt=jpg',
       'bg': '#23324D', 'fg': '#F4EFE6', 'ac': '#F2A93B', 'id': '$i', 'p': 'library', 'year': 1999,
       'sv': ['#8CCBFF'], 'tab': 'albums', 'i': i, 'h': 272, 'opening': false, 'loading': false,
@@ -204,9 +205,13 @@ void main() {
     final shelf = ((shelfStack['children'][0] as Map)['children'][0] as Map);
     final row = ((shelfStack['children'][1] as Map)['children'][1] as Map);
     final before = row['children'][0] as Map;
-    // Beside a cassette the spines after the item stand in a row that takes less of the room.
-    final after = (((row['children'][4] as Map)['children'][0] as Map));
-    final cassette = (row['children'][2] as Map);
+    // The row of the item that is out: the spines before it, its own spine beside its cassette,
+    // the cover, the cassette, the details, and the spines after it.
+    final after = (((row['children'][5] as Map)['children'][0] as Map));
+    final cassette = (row['children'][3] as Map);
+    final own = (row['children'][1] as Map);
+    // Beside a cassette stand up to three more cassettes.
+    final later = (row['children'][6] as Map);
     // The index is the first part of the bar under the shelf. In a view refresh and the player
     // stand at its right, so it is drawn as wide as it is there on a short screen.
     final index = (((main['children'][5] as Map)['child'] as Map)['children'][0]) as Map;
@@ -239,17 +244,40 @@ void main() {
       index['scope'] = closed;
       await draw(tester, [(index, 636)], 44, 'index-$look', out);
 
-      // A playlist that is out is a cassette: beside two spines, with the spines after it.
-      final tape = rooted(root, {'library': library(tab: 'playlists', look: look), 'album': album(1, playlist: true)},
-          playlist: true);
-      before['scope'] = tape;
-      after['scope'] = tape;
-      // The cassette is a column: the drawing is what stands in its middle.
-      final drawing = (cassette['children'][1] as Map);
-      drawing['scope'] = tape;
-      final wide = (tape.names['cassetteW'] as num).toDouble();
-      await draw(tester, [(before, 2 * step - 3), (drawing, wide), (after, 140)], 280, 'cassette-$look', out);
-      problems.addAll(tape.problems);
+      // A playlist that is out is a cassette: beside its own spine, with up to three more after its
+      // tracks. One of the library's own, and one from a service, whose cover stands in its label,
+      // where the lines start beside it.
+      for (final (kind, tape) in [
+        ('own', rooted(root, {'library': library(tab: 'playlists', look: look), 'album': album(1, playlist: true)},
+            playlist: true)),
+        ('service', rooted(root, {
+            'library': library(tab: 'playlists', look: look),
+            'album': {...album(1, playlist: true), 'uri': 'spotify://playlist/1', 'name': 'This Is London Grammar'},
+          }, playlist: true)),
+      ]) {
+        before['scope'] = tape;
+        after['scope'] = tape;
+        // The cassette is a box around a column: a stack stands in the column's middle, with the
+        // drawing in it.
+        final stack = ((cassette['child'] as Map)['children'][1] as Map);
+        final drawing = (stack['children'][0] as Map);
+        // The names the stack and the drawing work out for themselves, as the app does before it
+        // builds a block.
+        var inside = tape;
+        for (final block in [stack, drawing]) {
+          (block['let'] as Map).forEach((key, raw) {
+            inside = inside.with_(
+                {'$key': raw is String && raw.startsWith('=') ? TemplateValue(raw).of(inside) : raw});
+          });
+        }
+        drawing['scope'] = inside;
+        own['scope'] = tape;
+        later['scope'] = tape;
+        final wide = (tape.names['cassetteW'] as num).toDouble();
+        final spine = (tape.names['spineW'] as num).toDouble();
+        await draw(tester, [(own, spine), (drawing, wide), (later, 3 * step - 3)], 280, 'cassette-$kind-$look', out);
+        problems.addAll(tape.problems);
+      }
 
       problems.addAll(closed.problems);
       problems.addAll(opened.problems);

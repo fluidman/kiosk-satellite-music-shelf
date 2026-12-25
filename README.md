@@ -76,17 +76,19 @@ its own and a major release of its own. See [Roadmap](#roadmap).
   width than the tracks, in a row that does not scroll; what does not fit of it leaves the screen.
   A tap on the spine only opens the item. Playback starts from play, from the cover or from a track.
   A playlist is the exception: it plays at once, as a cassette does.
-- **Playlists are cassettes.** They stand on the shelf as spines, as the albums do. A tap on one brings
-  a cassette out where its spine stood, and it plays at once: started when the player plays something
-  else or nothing, gone on with where it was paused, and left alone while it plays already. The
-  cassette's label names the playlist over a band in the playlist's colors, and says how many tracks
-  it has and how long it is, as the length of a tape: C60, C90 or C120. Its keys are previous, play
-  or pause, next and shuffle; mute and the volume stand under it. While the playlist plays the reels
-  turn, the one with less tape faster, and the tape winds from the left reel to the right one as the
-  playlist goes on, in the order the player plays it. Put back, the cassette winds back to its start.
-  Beside it the tracks stand on a card in the playlist's colors. The cassette is as wide as the shelf
-  is tall allows, and on a tall shelf it leaves the tracks their room. A drawing cannot show a
-  picture from the network, so the cassette has no cover: its label is writing.
+- **Playlists are cassettes.** They stand on the shelf as spines, as the albums do, a little wider
+  than those of albums. A tap on one brings a cassette out where its spine stood, and it plays at
+  once: started when the player plays something else or nothing, gone on with where it was paused,
+  and left alone while it plays already. The cassette's label names the playlist over a band in the
+  playlist's colors, and says how many tracks it has and how long it is, as the length of a tape: C60,
+  C90 or C120. A playlist from a service has its cover at the left of its label. The cassette's keys
+  are previous, play or pause, next and shuffle; mute and the volume stand under it. While the
+  playlist plays the reels turn, the one with less tape faster, and the tape winds from the left reel
+  to the right one as the playlist goes on, in the order the player plays it. Put back, the cassette
+  winds back to its start. Its own spine stays at its left; a tap on it puts it back. At its right the
+  tracks stand on a card in the playlist's colors, with the cover of a playlist from a service beside
+  its name, and as many as three more cassettes of the row after them. The cassette is as wide as the
+  shelf is tall allows.
 - **Covers** come from Music Assistant. Without artwork there is the first letter in the item's colors.
 - **Playing:** the play button pauses what plays, goes on with the album where it was paused, and
   starts the album when the player plays something else or nothing. Previous and next skip within the
@@ -313,10 +315,15 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
 - A stroke takes a gradient too. So the accent over the head of a spine is the stroke of the spine
   itself, clear but for its first few pixels.
 - A `flex` share is a number, not an expression. So beside a cassette, which is wider than a cover,
-  the spines after the item stand in a row of their own with a smaller share, and the row of the
-  albums is hidden.
+  the cassettes after its tracks stand as wide as they are, without a share, and the row that gives
+  the spines after an album their share is hidden.
+- Only a box takes a width of its own. A column with a width is as wide as its content, whatever the
+  room is. So the cassette's column stands in a box.
+- A drawing cannot show a picture from the network. So the cover in a cassette's label is a box over
+  the drawing, in a stack with it, placed by the padding of the stack's child.
 - The text of a drawing is never cut with an ellipsis and does not wrap. So the name on a cassette
-  is counted in characters: smaller from 33, cut with an ellipsis from 41.
+  is counted in characters: smaller from 33, cut with an ellipsis from 41; beside a cover, from 26
+  and 33.
 - A scroll keeps its position while the template is redrawn, and starts over when it is hidden and shown
   again. Only content narrower than the screen brings it back to its start. So after a jump the plugin
   shows four spines first and the rest of the row a moment later, the shelf stays under the item that
