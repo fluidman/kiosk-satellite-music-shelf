@@ -10,8 +10,8 @@
 **The library of your Music Assistant as spines on a shelf that fills the screen.**
 
 <p>
-  <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/releases/latest"><img src="docs/badge-release.svg" alt="Release"></a>&nbsp;
-  <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="docs/badge-build.svg" alt="Build"></a>
+  <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/releases/latest"><img src="https://img.shields.io/github/v/release/fluidman/kiosk-satellite-music-shelf?style=for-the-badge&label=RELEASE&color=5da3a6" alt="Release"></a>&nbsp;
+  <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
 
 <img src="docs/playlist-out.png" alt="Music Shelf on an Echo Show 5: a playlist that is out, with its cover, its tracks and the playback controls" width="788">
@@ -254,8 +254,6 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 - `tools/ms_render_test.dart` draws the drawings of the stage with the vector widget of Kiosk
   Satellite itself and writes them as images, in the dark look and in the light one, to look at a
   change without a device. It stands in a checkout of the app too.
-- `tools/badge.py` writes the two badges at the top of the README; the Build workflow runs it for the
-  build badge.
 
 ## Development
 
@@ -263,7 +261,6 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 python tools/stage.py    # after a change to the stage
 python tools/test.py     # the manifest, the sources, 112 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
-python tools/badge.py    # docs/badge-release.svg, after the version was bumped
 ```
 
 In a checkout of the Kiosk Satellite app, with `tools/ms_check.dart` in its `tool/` folder and
@@ -321,11 +318,12 @@ Things the template engine of Kiosk Satellite 2026.12.33 does not do, which this
 
 ## Publishing
 
-Bump the version and run `python tools/badge.py`, so the README's release badge names it. Then tag a
-release `vX.Y.Z`. The Release workflow tests the source, builds it and attaches the manifest, the ZIP
-and the checksum. Kiosk Satellite accepts only releases published that way. Keep the plugin ID
-`music-shelf` stable once the plugin is published. The Build workflow runs the tests on every push
-and writes the README's build badge.
+Bump the version in the manifest and in the changelog. Then tag a release `vX.Y.Z`. The Release workflow
+tests the source, builds it and attaches the manifest, the ZIP and the checksum. Kiosk Satellite
+accepts only releases published that way. Keep the plugin ID `music-shelf` stable once the plugin is
+published. The Build workflow runs the tests on every push and on every pull request; `main` takes
+changes only through a pull request whose build passed. The badges at the top of the README are read
+live from shields.io: one names the latest release, the other says how the last build on `main` went.
 
 To be listed in [Community Plugins](https://kiosksatellite.com/plugins/), the repository needs a
 license file GitHub recognizes, such a release, this README with its Installation section, and the

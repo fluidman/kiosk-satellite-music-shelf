@@ -27,6 +27,10 @@ Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10.
   starts at its top.
 - Where a page and an item with many tracks are more than Kiosk Satellite takes for the data of a
   plugin together, the page of the shelf stands shorter while the item is out.
+- **The badges at the top of the README are read live from shields.io,** as most projects have them.
+  Until now they were files, and the Build workflow wrote the build badge into the repository, which
+  the protection of `main` does not let it: a failed build would have gone on showing *passing*. The
+  Build workflow commits nothing now.
 
 ## [0.4.6] - 2026-12-24
 
