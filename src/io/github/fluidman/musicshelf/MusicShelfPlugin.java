@@ -1744,7 +1744,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
             return;
         }
         readEntity((ok, data, error) -> {
-            if (ok && playsThis(data)) call("media_stop", Collections.<String, Object>emptyMap());
+            // Where the player could not be read, an item that was started from here is stopped anyway:
+            // that is what was asked for, and the next reading says whether it played.
+            if (ok ? playsThis(data) : played) call("media_stop", Collections.<String, Object>emptyMap());
             shelve();
             publishAlbum();
         });
@@ -1799,15 +1801,20 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private synchronized void shelveWhenIdle() {
         closesAt = null;
         if (host == null || album == null) return;
+        // An item that plays, or was started from here, stays out.
+        if (played) return;
         readEntity((ok, data, error) -> {
-            boolean plays = ok && playsThis(data);
+            if (!ok) {
+                // The player could not be read. Nothing is decided on that: the item is asked for again later.
+                armClose();
+                return;
+            }
+            boolean plays = playsThis(data);
             if (plays) played = true;
-            // Nothing of this item plays, so it goes back. Otherwise it stays out a while longer.
+            // Nothing of this item plays, so it goes back.
             if (!plays) {
                 shelve();
                 publishAlbum();
-            } else {
-                armClose();
             }
         });
     }
@@ -1829,7 +1836,30 @@ public final class MusicShelfPlugin implements KioskPlugin {
         for (String uri : queueUris) {
             if (sameTrack(uri, now)) return true;
         }
+        return namesTrack(data);
+    }
+
+    /**
+     * Whether the player's entity names a track of the item by its title and its length: a track may
+     * play under another id than the list knows it by, as another copy of it does. Three seconds of
+     * length tell copies apart.
+     */
+    private boolean namesTrack(Object data) {
+        String title = alike(clip(text(attributes(data).get("media_title")), 120));
+        long length = whole(attributes(data).get("media_duration"));
+        if (title.isEmpty() || length <= 0) return false;
+        for (Map<String, Object> track : allTracks) {
+            Long seconds = trackLengths.get(text(track.get("uri")));
+            if (seconds != null && Math.abs(seconds.longValue() - length) <= 3 && title.equals(alike(text(track.get("title"))))) {
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** A title as another writing of it reads the same: in lower case, with single spaces. */
+    private static String alike(String title) {
+        return title.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
     }
 
     /**

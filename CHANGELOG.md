@@ -4,6 +4,16 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.6] - 2026-12-25
+
+### Fixed
+
+- A playlist that plays stays out until it is put back. Before, it could go back by itself when a
+  track played that the list did not know by its id, or when the player could not be read for a
+  moment, and **SHELF** then stopped nothing.
+- Such a track is told by its title and its length now.
+- Where the player cannot be read, **SHELF** stops a playlist that was started from the shelf anyway.
+
 ## [0.5.5] - 2026-12-25
 
 ### Changed

@@ -92,7 +92,7 @@ has. It sends nothing anywhere else and never sees the Music Assistant token.
 
 ```sh
 python tools/stage.py    # rewrite the templates after a change to the stage
-python tools/test.py     # compile, 132 checks of the plugin, the templates, a built package
+python tools/test.py     # compile, 138 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip
 ```
 

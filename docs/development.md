@@ -13,7 +13,8 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   length and how far the tracks before the playing one reach, and the view adds how far that track
   has got. Not every Music Assistant names the playlist in the player's entity, and the entity names
   a track by the id its provider gives it, with the provider's instance. The plugin therefore tells
-  whether the player plays the open playlist by the track that plays, and publishes it as `plays`.
+  whether the player plays the open playlist by the track that plays, by its id or, where that
+  differs, by its title and length, and publishes it as `plays`.
 - Every control of the view is a dashboard link to one of the plugin's commands. This is how the
   plugin knows when the item was last touched, and it puts the item back when nobody has touched it
   for a while.
@@ -35,7 +36,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 132 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 138 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 
