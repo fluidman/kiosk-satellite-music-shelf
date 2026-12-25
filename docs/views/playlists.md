@@ -3,6 +3,8 @@
     <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
     <img src="../logo-light.webp" alt="Music Shelf" width="560">
   </picture>
+
+  <img src="playlists.gif" alt="The playlists shelf on a Lenovo Smart Display 10: a cassette is pulled out where it stood and plays, the row beside it scrolls, and SHELF puts it back" width="788">
 </div>
 
 # Playlists

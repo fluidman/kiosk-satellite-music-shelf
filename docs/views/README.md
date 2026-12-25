@@ -14,9 +14,9 @@ audiobooks.
 - [Albums](albums.md): the albums as CD spines, and the album that is out with its tracks.
 - [Playlists](playlists.md): the playlists as cassettes, and the cassette that is out and plays.
 
-Both pages show the view in the dark look on an Echo Show 5 (1st gen) and in the light look on a
-Lenovo Smart Display 10, and explain every part of it. This page is about what the two have in
-common.
+Both pages open with a GIF of the view, show it in the dark look on an Echo Show 5 (1st gen) and in
+the light look on a Lenovo Smart Display 10, and explain every part of it. This page is about what
+the two have in common.
 
 ## The switch at the top
 
