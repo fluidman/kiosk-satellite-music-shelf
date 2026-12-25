@@ -39,8 +39,8 @@ a search.
 Music Shelf was written with the help of AI. Every release is thoroughly tested on an Echo Show 5
 (1st gen) and a Lenovo Smart Display 10.
 
-More screenshots, the shelf and an item playing in both looks: [Albums](docs/views/albums.md) and
-[Playlists](docs/views/playlists.md).
+Every view in both looks, with all it can do: [Albums](docs/views/albums.md) and
+[Playlists](docs/views/playlists.md). What both have in common is in [The views](docs/views/README.md).
 
 ## Requirements
 
