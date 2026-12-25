@@ -4,6 +4,18 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.3] - 2026-12-25
+
+Nothing changes in the plugin itself, only in the documentation.
+
+### Changed
+
+- **The README is short now.** It says what the plugin does, how to install and set it up, and what
+  to do when something doesn't work. The commands, the notes on the template engine and how a release
+  is made moved to `docs/commands.md` and `docs/development.md`.
+- The templates are checked out with LF line endings everywhere (`.gitattributes`), so a package
+  built on Windows is the same as one built by the release workflow.
+
 ## [0.5.2] - 2026-12-25
 
 Tried on an Echo Show 5 (1st gen) and on a Lenovo Smart Display 10. Checked without a device:
