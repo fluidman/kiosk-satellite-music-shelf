@@ -159,7 +159,7 @@ Checked without a device so far.
   shows the shelf, a row, a row under a letter, or pulls out an item; `close`, `stop` and `pause` do
   what they say; and `press/<button>` runs a button of the shelf, such as `press/track/3` or
   `press/volume/40`. A gesture or a dashboard link that names one of the old commands needs the new
-  one; see *Commands* in the README.
+  one; see `docs/commands.md`.
 
 ### Added
 

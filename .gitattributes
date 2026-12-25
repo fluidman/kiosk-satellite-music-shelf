@@ -1,0 +1,2 @@
+# The templates go into the package byte for byte, so they are the same on every system.
+assets/**/*.json text eol=lf

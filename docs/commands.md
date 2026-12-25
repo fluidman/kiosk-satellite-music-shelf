@@ -1,0 +1,22 @@
+# Commands
+
+The plugin has five commands. Each has its link on its page in the Plugin Manager, and a dashboard
+link, a gesture or Home Assistant can run them.
+
+- `ks://plugin/music-shelf/open` shows the shelf, and puts an item that is out back.
+- `ks://plugin/music-shelf/open/<row>` shows a row: `albums`, `playlists` or `radios`.
+- `ks://plugin/music-shelf/open/<row>/<letter>` starts the row with the items under that letter.
+- `ks://plugin/music-shelf/open/<row>/more` turns to the next page of the row, and
+  `ks://plugin/music-shelf/open/<row>/back` to the one before.
+- `ks://plugin/music-shelf/open/<row>/<place>/<height>` pulls out the item at that place of the page
+  that shows. The first place is the spine that turns back on every page but the first. The height
+  says how tall the shelf is, which the spine's tap passes on so the cover is made as wide; without
+  it the view takes a guess. A row that does not show is shown from its start first. A playlist that
+  comes out plays at once.
+- `ks://plugin/music-shelf/close` puts an item back, and the music goes on.
+- `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
+- `ks://plugin/music-shelf/pause` pauses, or goes on.
+- `ks://plugin/music-shelf/press/<button>` runs a button of the shelf: `refresh`, `play`,
+  `track/<number>`, `hold/<number>`, `cancel`, `playnext/<number>`, `append/<number>`, `previous`,
+  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, and `more` and `back`, which turn
+  the page of the track list.
