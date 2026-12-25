@@ -2,26 +2,33 @@
 """Check the Music Shelf package without a device.
 
 Changed for Music Shelf from the test script of the Kiosk Satellite plugin template (Apache-2.0):
-it also checks the card template, and it says what it checked.
+it also checks the card template, and it says what it checked. The rules of the app for a manifest
+and a package are checked by Community Plugins, whose check is part of the plugin SDK and not of
+this repository. So a package built here is checked against this tree instead.
 """
+import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import community_plugins as cp  # the template's validator, with the app's manifest and package rules
-import stage  # writes the view's template
 from android_sdk import android_platform
+from plugin_assets import asset_files
+from plugin_manifest import build_manifest
+import stage  # writes the view's template
 
 sys.stdout.reconfigure(line_buffering=True)  # our lines first, then what the tools print
 
 manifest = json.loads((ROOT / 'kiosk-satellite-plugin.json').read_text(encoding='utf-8'))
-cp.validate_manifest(manifest)
-print('The manifest is valid')
+build_manifest(ROOT / 'kiosk-satellite-plugin.json')  # the version, as the build reads it
+asset_files(ROOT)  # the asset paths, as the build packs them
+print('The manifest and the asset paths are as the build takes them')
 
 entry = manifest.get('entryClass')
 if entry:
@@ -80,12 +87,36 @@ if built.is_file():
         raise SystemExit(f'dist/ holds version {built_manifest.get("version")}: build again')
     packages = sorted((ROOT / 'dist').glob('*.zip'))
     for package in packages:
-        cp.validate_package(package.read_bytes(), built_manifest)
-        print(f'{package.name} is a valid package')
+        with zipfile.ZipFile(package) as archive:
+            names = archive.namelist()
+            if len(names) != len(set(names)):
+                raise SystemExit(f'{package.name} holds a file twice')
+            if json.loads(archive.read('kiosk-satellite-plugin.json')) != built_manifest:
+                raise SystemExit(f'{package.name} does not hold the manifest of this version: build again')
+            if manifest.get('entryClass'):
+                if 'plugin.jar' not in names:
+                    raise SystemExit(f'{package.name} has no plugin.jar')
+                with zipfile.ZipFile(io.BytesIO(archive.read('plugin.jar'))) as jar:
+                    for name in jar.namelist():
+                        if (not re.fullmatch(r'classes(?:[2-9]|[1-9][0-9]+)?\.dex', name)
+                                or jar.read(name)[:4] != b'dex\n'):
+                            raise SystemExit(f'{package.name}: plugin.jar holds {name}, '
+                                             'where it may hold DEX files only')
+            wanted = {path for path, _ in asset_files(ROOT)}  # as the build names them, under assets/
+            packed = {name for name in names if name.startswith('assets/')}
+            if packed != wanted or any(archive.read(name) != (ROOT / name).read_bytes() for name in packed):
+                raise SystemExit(f'{package.name} does not hold the assets of this tree as they are: build again')
+            if 'LICENSE' not in names:
+                raise SystemExit(f'{package.name} has no LICENSE')
+            stray = set(names) - wanted - {'kiosk-satellite-plugin.json', 'plugin.jar', 'LICENSE'}
+            if stray:
+                raise SystemExit(f'{package.name} holds what is not part of a plugin: {sorted(stray)}')
+        print(f'{package.name} holds the manifest of this version, its code, the assets of this tree, '
+              'and nothing else')
     if not packages:
         raise SystemExit('dist/ has a manifest but no package')
 else:
     print('Nothing built yet: dist/ has no manifest')
 
-for script in ('test_android_sdk.py', 'test_plugin_manifest.py', 'test_plugin_assets.py', 'test_community_plugins.py'):
+for script in ('test_android_sdk.py', 'test_plugin_manifest.py', 'test_plugin_assets.py'):
     subprocess.run([sys.executable, str(ROOT / 'tools' / script)], check=True)
