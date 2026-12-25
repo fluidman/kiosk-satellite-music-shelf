@@ -260,8 +260,9 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   seconds, so that the tape of the cassette stands where the playlist is: the plugin says how long
   the tape is and how far the tracks before the one that plays reach, and the view adds how far
   that track has got. Not every Music Assistant names the playlist in the player's entity, and the
-  entity names a track with the instance of its provider, so the plugin tells whether the player
-  plays the playlist by the track that plays, and publishes it as `plays`.
+  entity names a track by the id its provider gives it, with the instance of that provider, so the
+  plugin tells whether the player plays the playlist by the track that plays, and publishes it as
+  `plays`.
 - Every control of the view is a dashboard link to one of the plugin's commands. So the plugin knows
   when the item was last touched, and it puts it back when nobody touched it for a while.
 - `tools/stage.py` writes the stage, with the template blocks of Kiosk Satellite, to

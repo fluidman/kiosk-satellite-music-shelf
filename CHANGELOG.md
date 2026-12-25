@@ -12,7 +12,7 @@ Seen on an Echo Show 5 (1st gen) through the live view of the remote, and checke
 ### Fixed
 
 - **The tape of a cassette follows its playlist.** Not every Music Assistant names the playlist in the
-  player's entity, and the entity names a track with the instance of its provider. So the tape stood
+  player's entity, and the entity names a track by the id its provider gives it. So the tape stood
   still, and the progress and the track that plays were missing. The plugin tells now whether the
   player plays the playlist that is out, by the track that plays; the view shows the progress and the
   track, and winds the tape. A cassette that comes out while its playlist plays already is left alone
