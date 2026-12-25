@@ -1664,14 +1664,21 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (host != null) host.status(message, error);
     }
 
-    /** The SHELF pill: what plays of the item that is out stops, and the item goes back. */
+    /**
+     * The SHELF pill: what plays of the item that is out stops, and the item goes back. Whether the
+     * player plays it is told with the item's tracks, so that is asked before they are let go of.
+     */
     private void stopAndShelve() {
-        final String name = album == null ? "" : text(album.get("name"));
+        if (host == null || player.isEmpty()) {
+            shelve();
+            publishAlbum();
+            return;
+        }
         readEntity((ok, data, error) -> {
-            if (ok && playsName(data, name)) call("media_stop", Collections.<String, Object>emptyMap());
+            if (ok && playsThis(data)) call("media_stop", Collections.<String, Object>emptyMap());
+            shelve();
+            publishAlbum();
         });
-        shelve();
-        publishAlbum();
     }
 
     /** The URI of a track of the item that is out by its number in the whole list, or empty. */
