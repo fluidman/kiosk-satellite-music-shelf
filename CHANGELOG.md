@@ -4,6 +4,14 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The name on the label of a cassette is in a handwriting for a playlist of your own, and in print
+  for one from a service. Kiosk Satellite draws this from the release after 2026.12.36 on. Older
+  ones draw both in the font of the theme.
+
 ## [0.5.6] - 2026-12-25
 
 ### Fixed
