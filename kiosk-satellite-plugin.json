@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "music-shelf",
   "name": "Music Shelf",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.29",
   "entryClass": "io.github.fluidman.musicshelf.MusicShelfPlugin",
@@ -23,7 +23,7 @@
       {
         "key": "shelf",
         "name": "Music Shelf",
-        "description": "The Music Assistant library as spines on a shelf that fills the card.",
+        "description": "Your Music Assistant library as a shelf that fills the card.",
         "icon": "mdi:bookshelf",
         "group": "layout",
         "template": "cards/music-shelf.json",
@@ -70,7 +70,7 @@
       ],
       "default": "Dark",
       "group": "Shelf",
-      "description": "Dark is a shelf in a dark room, Light a shelf in daylight. Follow the kiosk takes whichever the kiosk shows. The spines and the item that is out keep their own colors in both."
+      "description": "Dark: a shelf in a dark room. Light: a shelf in daylight. Follow the kiosk: whichever the kiosk shows. The spines and the open item keep their own colors in all of them."
     },
     {
       "key": "server",
@@ -79,7 +79,7 @@
       "default": "",
       "placeholder": "http://192.168.1.10:8095",
       "group": "Shelf",
-      "description": "Optional. Leave it empty: Music Shelf reads the address off the player above. Fill it in only when the covers stay empty, because the kiosk reaches Music Assistant under another address than Home Assistant does. The covers come from Music Assistant's picture proxy, which also serves covers of streaming services when the kiosk has no internet."
+      "description": "Optional. Leave it empty: Music Shelf reads the address from the player above. Fill it in only if the covers stay empty, when the kiosk reaches Music Assistant under a different address than Home Assistant does."
     },
     {
       "key": "closeAfter",
@@ -91,7 +91,7 @@
       "step": 5,
       "unit": "s",
       "group": "Shelf",
-      "description": "An item you only browse goes back by itself after this time without a touch. 0 keeps it out. An item that plays stays out."
+      "description": "Seconds without a touch before an item you are only browsing goes back by itself. 0 keeps it out. An item that plays stays out."
     },
     {
       "key": "debug",
