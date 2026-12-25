@@ -32,6 +32,10 @@ quality of its best copy, how many tracks it has and how long they take together
 service made, as Spotify or Qobuz does, shows its cover on the label. A playlist of your own has
 none there.
 
+The name is written by hand for a playlist of your own, and printed for one from a service. Kiosk
+Satellite draws this from the release after 2026.12.36 on. Older ones draw both in the font of the
+theme.
+
 Over the band in the colour of the playlist stands an **A**, as on a recorded cassette. The foot
 of the label says **MUSIC ASSISTANT · STEREO** and how long the tape is, as cassettes name it:
 **C 60** up to half an hour, **C 90** up to three quarters of an hour, **C 120** beyond.

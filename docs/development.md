@@ -103,6 +103,10 @@ instead:
   is counted in characters: smaller from 33, cut with an ellipsis from 41, and beside a cover from
   26 and 33. The line under it, which says where the playlist comes from and how long it is, is
   smaller from 41 and cut from 47, and beside a cover from 33 and 38.
+- Up to 2026.12.36, a text has no `font` and takes the one of the theme. From the next release on,
+  the name on a cassette's label takes one: `casual`, a handwriting that comes from the device, for
+  a playlist of a person's own, and `oswald`, which comes with the app, for one of a service. Both
+  fit as many characters as the font of the theme, so the counts above stay.
 - A scroll keeps its position while the template is redrawn, and starts over when it is hidden and
   shown again. Only content narrower than the screen brings it back to its start. So after a jump
   the plugin shows four spines first and the rest of the row a moment later, the shelf stays under

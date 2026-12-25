@@ -39,6 +39,8 @@ What Kiosk Satellite 2026.12.33 showed while this was built:
 - The same template is a plugin view (assets/views) and a card for native dashboards
   (assets/cards), where nothing of Kiosk Satellite is drawn over it. A card's template may be 64 KB,
   so both are stored compact. What differs between the two is worked out from what each is given.
+- A text block and a text operation of a drawing take a "font", as a value or as an expression, from
+  the release after 2026.12.36. Older ones draw every text in the font of the theme.
 """
 import json
 from pathlib import Path
@@ -50,6 +52,11 @@ LINK = 'ks://plugin/music-shelf/'
 BUTTONS = {'refresh', 'play', 'track', 'hold', 'cancel', 'playnext', 'append',
            'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows'}
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+# The font of the name on a cassette's label: a handwriting for a playlist of a person's own, print
+# for one of a service. The handwriting comes from Android, so it is not the same on every device.
+# The print comes with Kiosk Satellite.
+HAND = 'casual'
+PRINT = 'oswald'
 
 ACCENT = '#F2603A'   # play, progress and the letter that is on, in both looks
 CLEAR = 'rgba(0, 0, 0, 0)'
@@ -524,7 +531,9 @@ def cassette():
     width of its spine as a cover does. The cassette stands on a card as tall as the shelf, in the
     playlist's color, with a hairline and mute and the volume at its foot. The drawing is Music
     Shelf's own, after the idea of a cassette. Where the playlist comes from a service, its cover
-    stands at the left of the label, as the picture on the paper in a cassette's case."""
+    stands at the left of the label, as the picture on the paper in a cassette's case. The name on
+    the label is in a handwriting for a playlist of a person's own, and in print for one of a
+    service."""
     wide, high = 420, 268
     ink = '#1D1B18'
     fg = e("data.album.fg ?? '#17120f'")
@@ -557,9 +566,11 @@ def cassette():
          'stroke': 'rgba(0, 0, 0, .35)', 'width': 1},
         # The name is cut where the label ends, as a name on a cassette is: smaller first. Where the
         # cover of a playlist from a service stands at the left of the label, the lines start beside
-        # it, and are cut sooner.
+        # it, and are cut sooner. Its font is HAND for a playlist of a person's own, PRINT for one of
+        # a service. Both take as many characters as the font of the theme does.
         {'type': 'group', 'clip': {'x': e('textX'), 'y': 22, 'w': e(f'{wide} - textX - 30'), 'h': 32}, 'ops': [
             {'type': 'text', 'x': e('textX'), 'y': 38, 'baseline': 'middle', 'weight': 'bold', 'fill': ink,
+             'font': e(f"own ? '{HAND}' : '{PRINT}'"),
              'text': e(f"len({name}) > (cover ? 32 : 40) ? slice({name}, 0, cover ? 30 : 38) + '\u2026' : {name}"),
              'size': e(f'len({name}) > (cover ? 25 : 32) ? 16 : 20')}]},
         {'type': 'line', 'x1': e('textX'), 'y1': 58, 'x2': wide - 30, 'y2': 58, 'stroke': '#C9C2B2', 'width': 1},
