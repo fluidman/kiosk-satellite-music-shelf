@@ -538,7 +538,7 @@ def cassette():
         # The window, and in it the reels with their tape, seen through the window only.
         {'type': 'rect', 'x': 84, 'y': 91, 'w': 252, 'h': 68, 'r': 9,
          'fill': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 91, 'x2': 0, 'y2': 159,
-                               'colors': ['#2A2527', '#151213']}}},
+                               'colors': ['#3E393A', '#272325']}}},
         {'type': 'group', 'clip': {'x': 84, 'y': 91, 'w': 252, 'h': 68, 'r': 9}, 'ops': [
             reel(150, e('sqrt(400 + 3200 * (1 - anim.tape))'), e('anim.slow_left + anim.fast_left + 540 * anim.tape')),
             reel(270, e('sqrt(400 + 3200 * anim.tape)'), e('anim.fast_right + anim.slow_right + 540 * anim.tape')),
@@ -616,7 +616,7 @@ def reel(cx, pack, turn):
     """One reel of the cassette at cx: the tape wound on it, a ring from the hub out to pack, and the
     toothed hub that turns by turn, so that its turning shows in the window."""
     return {'type': 'group', 'origin': [cx, 125], 'rotate': turn, 'ops': [
-        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': e(f'({pack[1:]} + 20) / 2'), 'stroke': '#150D09',
+        {'type': 'circle', 'cx': cx, 'cy': 125, 'r': e(f'({pack[1:]} + 20) / 2'), 'stroke': '#120D0B',
          'width': e(f'{pack[1:]} - 20')},
         {'type': 'circle', 'cx': cx, 'cy': 125, 'r': pack, 'stroke': 'rgba(255, 255, 255, .09)', 'width': 1},
         {'type': 'circle', 'cx': cx, 'cy': 125, 'r': 20, 'stroke': '#E9E6DC', 'width': 5.5},
