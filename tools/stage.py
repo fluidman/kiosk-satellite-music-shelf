@@ -20,7 +20,7 @@ What Kiosk Satellite 2026.12.33 showed while this was built:
 - A scroll keeps its position while the template is redrawn, but starts over when it is hidden
   and shown again. So the shelf stays where it is under the item that is out, covered by it.
 - A row wider than its space is cut at its own right edge, without a word in a release build.
-  So the spines after the item that is out simply leave the screen.
+  So the spines after the item that is out stand in a scroll of their own.
 - A drawing reads its own size as box.w and box.h, and a tap on its drawing passes them on. So a
   spine tells the plugin how tall the shelf is, and the cover is made as wide as the shelf is tall.
 - A box with "animate" opens from one width to the next. So the cover unfolds from the width of
@@ -151,8 +151,8 @@ def spine(origin, back=False):
     """One item on the shelf, as the operations of a drawing that repeats them over a row. origin is
     where its place in the whole row is counted from: "start" on the shelf, a number in the row of
     the item that is out. The symbol of the genre sits at the top, the title runs down from under
-    it, the artist ends above the colors of the services at the foot. back is the spine of the
-    playlist that is out itself, which stands beside its cassette: a tap on it puts it back.
+    it, the artist ends above the colors of the services at the foot. back is the spine of the item
+    that is out itself, which stands beside its cover or its cassette: a tap on it puts it back.
 
     All but the symbol are drawn in a group turned a quarter clockwise and moved to the spine's
     place. In the group, x runs down the spine from its top and y across it from its right edge,
@@ -229,29 +229,34 @@ def shelf():
 
 
 def opened():
-    """The item that is out, where its spine stood: up to the two spines before it, its cover, its
-    tracks and controls, and the spines after it in a row that does not scroll. What does not fit
-    of that row leaves the screen. A playlist is a cassette: beside it stands its own spine,
-    a tap on which puts it back; its tracks take the room to the right of it, and beside them as
-    many more cassettes of the row as three, which leaves the tracks what is left."""
-    after = drawing(e('slice(whole, ai + 1, ai + 41)'), 'ai + 1',
-                    e('max(0, min(40, len(whole) - ai - 1) * step - 3)'))
+    """The item that is out, where its spine stood: its own spine, which puts it back on a tap; its
+    cover, or its cassette; its tracks and controls; and the spines after it in a scroll, where a
+    tap pulls that item out instead. The spines before it are not shown: SHELF goes back to the
+    shelf, where they stand."""
+    # Every spine of the page after the item: a repeat of a drawing takes 200, and a drawing has
+    # 2000 operations, nine to a spine.
+    after = drawing(e('slice(whole, ai + 1, ai + 200)'), 'ai + 1',
+                    e('max(0, min(199, len(whole) - ai - 1) * step - 3)'))
+
+    def rest(share, when):
+        # A flex share is a number, not an expression, so the cassette and the cover have a stack
+        # each. The scroll fills its stack, as the shelf fills the view.
+        return {'type': 'stack', 'flex': share, 'visible': when, 'children': [
+            {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [after]}]}
+
     return {'type': 'stack', 'position': EVERYWHERE, 'visible': e('out'), 'children': [
         # The shelf stays under it, where it was scrolled to.
         {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
-            drawing(e('slice(whole, max(0, ai - 2), ai)'), 'max(0, ai - 2)',
-                    e('max(0, min(ai, 2) * step - 3)'), visible=e('ai > 0 && !cassette')),
-            # The spine of the playlist that is out, beside its cassette.
-            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('spineW'), back=True, visible=e('cassette')),
+            # The spine of the item that is out, beside its cover or its cassette.
+            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('spineW'), back=True),
             {**card(), 'visible': e('!cassette')},
             {**cassette(), 'visible': e('cassette')},
             details(),
-            {'type': 'row', 'flex': 4, 'align': 'stretch', 'visible': e('!cassette'), 'children': [after]},
-            # Beside the tracks of a cassette stand as many more cassettes of the row as three, as
-            # wide as they are: the tracks take what is left.
-            drawing(e('slice(whole, ai + 1, ai + 4)'), 'ai + 1', e('min(3, len(whole) - ai - 1) * step - 3'),
-                    visible=e('cassette && ai < len(whole) - 1')),
+            # The spines after the tracks: beside a cover they take 4 to the 3 of the tracks; beside
+            # a cassette, which is wide, 2 to the 3.
+            rest(4, e('!cassette')),
+            rest(2, e('cassette')),
         ]},
     ]}
 

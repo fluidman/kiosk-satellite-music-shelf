@@ -1,3 +1,10 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
+    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+  </picture>
+</div>
+
 # Playlists
 
 The playlists of your Music Assistant library stand on the shelf like cassettes, by name. Tap one
@@ -22,8 +29,8 @@ playlist plays already, nothing is started.
 The spine of the playlist stays at the left of the cassette. Tap it and the cassette goes back. The
 music goes on.
 
-Up to three more cassettes of the row stand to the right of the one that is out, before its tracks.
-Tap one and that playlist comes out instead.
+The cassettes after it stand to the right of the tracks, in a row that scrolls. Swipe it to see
+more, and tap one and that playlist comes out instead and plays.
 
 ### The label
 
@@ -54,6 +61,8 @@ card are mute and the volume.
 
 | Control | What it does |
 | --- | --- |
+| The spine of the playlist | Puts the cassette back. The music goes on. |
+| A cassette to the right | Puts the open cassette back, comes out itself and plays. |
 | Previous, Next | Skip to the previous or the next track of the playlist. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the playlist plays. Goes on while the playlist is paused. Starts the playlist when the player plays something else or nothing. |
 | Shuffle | Turns the shuffle of the player's queue on or off. On, while the playlist plays, the tracks stand in the order of the queue and are numbered as the queue plays it. |

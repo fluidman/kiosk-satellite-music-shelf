@@ -92,9 +92,9 @@ instead:
   not evaluated, so its stops that depend on the drawing are one expression.
 - A stroke takes a gradient too. So the accent over the head of a spine is the stroke of the spine
   itself, transparent but for its first few pixels.
-- A `flex` share is a number, not an expression. So beside a cassette, which is wider than a cover,
-  the cassettes after its tracks stand as wide as they are, without a share, and the row that gives
-  the spines after an album their share is hidden.
+- A `flex` share is a number, not an expression. So the item that is out has a stack for the
+  spines after its cover, with a share of 4 to the 3 of the tracks, and one for those after its
+  cassette, which is wider, with a share of 2. Only one of them shows.
 - Only a box takes a width of its own. A column with a width is as wide as its content, whatever the
   space. So the cassette's column stands in a box.
 - A drawing cannot show a picture from the network. So the cover in a cassette's label is a box over
@@ -113,7 +113,7 @@ instead:
   the open item instead of being hidden, and after a page of the track list turned the plugin shows
   three lines first and the rest a moment later, so the new page starts at its top.
 - A row wider than its space is cut at its own edge, without a message in a release build. So the
-  spines after the open item leave the screen.
+  spines after the item that is out stand in a scroll, which fills the stack it is given.
 - A plugin may change its data ten times a second, and the host takes 64 KB for all of it together.
   The plugin publishes only what changed, and retries a step that Kiosk Satellite refused for that
   reason. Where a page and an item with many tracks take more than the host accepts together, the

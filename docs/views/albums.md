@@ -1,3 +1,10 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
+    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+  </picture>
+</div>
+
 # Albums
 
 The albums of your Music Assistant library stand on the shelf like CDs, one spine each. Tap a spine
@@ -43,9 +50,10 @@ its own takes the genre of its artist. An album with no known genre shows a reco
 
 ## The album that is out
 
-The album comes out where its spine stood. Its cover unfolds from the width of the spine and grows
-as tall as the shelf. The spines that stood before it stay to its left, and those that came after
-it stand to the right of the tracks, as many as fit.
+The album comes out where its spine stood. Its own spine stays at the left: tap it and the album
+goes back, and the music goes on. The cover unfolds from the width of the spine and grows as tall
+as the shelf. The albums after it stand to the right of the tracks, in a row that scrolls. Swipe it
+to see more, and tap one and that album comes out instead.
 
 Tap the cover to play the album from its first track. An album without artwork shows its first
 letter instead.
@@ -62,6 +70,8 @@ how long they take together, the **SHELF** pill, the progress bar and the track 
 
 | Control | What it does |
 | --- | --- |
+| The spine of the album | Puts the album back. The music goes on. |
+| An album to the right | Puts the open album back and comes out itself. |
 | Cover | Plays the album from its first track. |
 | Previous, Next | Skip to the previous or the next track of the album. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the album plays. Goes on while the album is paused. Starts the album when the player plays something else or nothing. |
