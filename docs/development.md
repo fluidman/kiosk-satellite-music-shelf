@@ -83,10 +83,13 @@ instead:
   needs padding is a box around it, with its padding as one expression.
 - A `repeat` block draws at most 50 items. The repeat of a drawing takes 200, and a drawing has at
   most 2000 operations. The shelf is therefore one drawing, at nine operations per spine, so a page
-  holds 200 spines. The track list is two repeats of 50, so its page holds 100 lines.
+  holds 200 spines. The track list is two repeats of 50, so its page holds 100 lines. A drawing may
+  hold two repeats, which share the 2000: the shelf draws its spines over the row, and once more
+  over the first spines that follow the last, each in its own place further along.
 - A scroll tells nothing about where it stands and fires no event when it reaches its end. So
   nothing is loaded while scrolling: the last spine of a page asks for the next page, and the last
-  line of the track list for the next tracks.
+  line of the track list for the next tracks. A scroll cannot be sent back to its start either, so
+  a row is not made endless that way: the first spines stand again after the last.
 - A gradient of a drawing needs `stops` to say where its colors stand. With more than two colors and
   no `stops`, it draws nothing. A box's gradient leaves them out. A list of values in a gradient is
   not evaluated, so its stops that depend on the drawing are one expression.

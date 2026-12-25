@@ -3,7 +3,7 @@
 
 The template language has no include. So what is drawn more than once is drawn by a repeat: the
 spines of the shelf by one drawing over the whole row, the letters of the index by another, and the
-spines before and after the item that is out by a drawing each. Run this after a change:
+spines after the item that is out by one more. Run this after a change:
 python tools/stage.py
 
 What Kiosk Satellite 2026.12.33 showed while this was built:
@@ -147,18 +147,21 @@ def label(field, short, tall):
     return e(f'compact ? ({fits(*short)}) : ({fits(*tall)})')
 
 
-def spine(origin, back=False):
+def spine(origin, back=False, shift=None):
     """One item on the shelf, as the operations of a drawing that repeats them over a row. origin is
     where its place in the whole row is counted from: "start" on the shelf, a number in the row of
     the item that is out. The symbol of the genre sits at the top, the title runs down from under
     it, the artist ends above the colors of the services at the foot. back is the spine of the item
     that is out itself, which stands beside its cover or its cassette: a tap on it puts it back.
+    shift stands the spine that many places further along the row, for a repeat that follows
+    another over the same row: its place in the row is still counted from origin.
 
     All but the symbol are drawn in a group turned a quarter clockwise and moved to the spine's
     place. In the group, x runs down the spine from its top and y across it from its right edge,
     so the two texts are upright without a turning of their own. On the screen the group's (x, y)
     is (place - y, x)."""
     place = f'(index + {origin})'
+    seat = f'(index + {shift})' if shift else 'index'
     # A spine that is no item turns to the next page of the row, or to the one before.
     turning = '(item.more == true || item.back == true)'
     lit = (f"(!{turning} && ((out && data.album.tab == tab && data.album.i == {place})"
@@ -167,7 +170,7 @@ def spine(origin, back=False):
     bar = '(spineW - 8) / min(len(item.sv ?? []), 2)'
     body = {'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'), 'r': 3}
     return [
-        {'type': 'group', 'translate': e('[index * step, 0]'), 'rotate': 90, 'ops': [
+        {'type': 'group', 'translate': e(f'[{seat} * step, 0]'), 'rotate': 90, 'ops': [
             {**body, 'type': 'rect', 'fill': e(f'{turning} ? chip : item.bg')},
             # Light from the left, a shadow at the right edge: the spine looks round. A drawing's
             # gradient names where its colors stand, which a box's leaves out.
@@ -207,24 +210,30 @@ def spine(origin, back=False):
                                    f" : tab + '/' + {place} + '/' + floor(box.h)"))},
         ]},
         # The genre, or the way the spine turns.
-        {'type': 'icon', 'cx': e('index * step + spineW / 2'), 'cy': e('spineW * 0.62'),
+        {'type': 'icon', 'cx': e(f'{seat} * step + spineW / 2'), 'cy': e('spineW * 0.62'),
          'size': e('spineW * 0.5'), 'icon': e('item.gi'), 'fill': e(f"{turning} ? '{ACCENT}' : item.fg"),
          'opacity': 0.85, 'visible': e('item.gi != ""')},
     ]
 
 
-def drawing(items, origin, width, back=False, **extra):
-    """A drawing as wide as its row of spines, which repeats one spine over the items."""
-    return {'type': 'vector', 'width': width, **extra,
-            'ops': [{'type': 'repeat', 'items': items, 'ops': spine(origin, back)}]}
+def drawing(items, origin, width, back=False, again=None, **extra):
+    """A drawing as wide as its row of spines, which repeats one spine over the items. again is a
+    second repeat over other items, as (items, origin, shift): it stands to the right of the first,
+    where shift says."""
+    ops = [{'type': 'repeat', 'items': items, 'ops': spine(origin, back)}]
+    if again:
+        ops.append({'type': 'repeat', 'items': again[0], 'ops': spine(again[1], shift=again[2])})
+    return {'type': 'vector', 'width': width, **extra, 'ops': ops}
 
 
 def shelf():
     """The shelf over the whole width: one drawing of the whole row, from the letter that is on, in a
-    scroll that stands under the item that is out."""
+    scroll that stands under the item that is out. On the last page of the row, the first spines
+    stand again after the last, so that the shelf goes on where it ends."""
     return {
         'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE,
-        'children': [drawing(e('list'), 'start', e('max(0, len(list) * step - 3)'))],
+        'children': [drawing(e('list'), 'start', e('max(0, (len(list) + len(again)) * step - 3)'),
+                             again=(e('again'), 'start', 'len(list)'))],
     }
 
 
@@ -232,11 +241,13 @@ def opened():
     """The item that is out, where its spine stood: its own spine, which puts it back on a tap; its
     cover, or its cassette; its tracks and controls; and the spines after it in a scroll, where a
     tap pulls that item out instead. The spines before it are not shown: SHELF goes back to the
-    shelf, where they stand."""
+    shelf, where they stand. On the last page of the row the scroll goes round: after the last
+    spine, the ones from the start of the row up to the item follow."""
     # Every spine of the page after the item: a repeat of a drawing takes 200, and a drawing has
-    # 2000 operations, nine to a spine.
-    after = drawing(e('slice(whole, ai + 1, ai + 200)'), 'ai + 1',
-                    e('max(0, min(199, len(whole) - ai - 1) * step - 3)'))
+    # 2000 operations, nine to a spine. On the last page the row goes round: the spines from the
+    # start of the row up to the item follow, in a second repeat.
+    after = drawing(e('after'), 'ai + 1', e('max(0, (len(after) + len(before)) * step - 3)'),
+                    again=(e('before'), 'start', 'len(after)'))
 
     def rest(share, when):
         # A flex share is a number, not an expression, so the cassette and the cover have a stack
@@ -822,6 +833,16 @@ def build():
             'start': e('data.library.start ?? 0'),
             'window': e('data.library.window ?? 1'),
             'list': e('slice(whole, start, window == 0 ? start + 4 : len(whole))'),
+            # A page with a spine that turns forward is not the last one. On the last one the row
+            # goes on after its last spine with the first ones again: as many as a screen holds, and
+            # every item once more at most, so that the shelf has no end. A drawing has 2000
+            # operations, nine to a spine, and a repeat takes 200: what the first one leaves is what
+            # the second may take.
+            'turns': e('find(whole, x => x.more == true) != null'),
+            'room': e('floor(2000 / 9)'),
+            'again': e('window != 0 && !turns'
+                       ' ? slice(whole, start, start + max(0, min(30, room - len(list),'
+                       ' count(whole, x => !(x.more == true || x.back == true))))) : []'),
             'ready': e('data.library != null && data.library.error == null && len(whole) > 0'),
             'notice': e("data.library == null || data.library.loading ? 'Loading your music from Music Assistant...'"
                         " : (data.library.error != null ? data.library.error"
@@ -831,6 +852,10 @@ def build():
             # The item that is out: its place in the row, and how far its cover has unfolded.
             'out': e('data.album != null'),
             'ai': e('data.album != null && data.album.i != null ? data.album.i : 0'),
+            # The spines after the item that is out, and on the last page those from the start of
+            # the row up to it: the row at its right goes round once.
+            'after': e('slice(whole, ai + 1, ai + 200)'),
+            'before': e('!turns ? slice(whole, start, min(ai, start + max(0, room - len(after)))) : []'),
             'opening': e('data.album != null && data.album.opening == true'),
             # The item that is out is as tall as the shelf. The spine said how tall that is when it
             # was tapped; without that, and on a screen taller than it is wide enough for, a guess.

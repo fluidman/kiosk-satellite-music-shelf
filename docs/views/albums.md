@@ -53,7 +53,8 @@ its own takes the genre of its artist. An album with no known genre shows a reco
 The album comes out where its spine stood. Its own spine stays at the left: tap it and the album
 goes back, and the music goes on. The cover unfolds from the width of the spine and grows as tall
 as the shelf. The albums after it stand to the right of the tracks, in a row that scrolls. Swipe it
-to see more, and tap one and that album comes out instead.
+to see more, and tap one and that album comes out instead. After the last album of the row, the
+first ones follow, up to the album that is open. The row goes round once.
 
 Tap the cover to play the album from its first track. An album without artwork shows its first
 letter instead.

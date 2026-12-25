@@ -30,7 +30,8 @@ The spine of the playlist stays at the left of the cassette. Tap it and the cass
 music goes on.
 
 The cassettes after it stand to the right of the tracks, in a row that scrolls. Swipe it to see
-more, and tap one and that playlist comes out instead and plays.
+more, and tap one and that playlist comes out instead and plays. After the last cassette of the
+row, the first ones follow, up to the cassette that is open. The row goes round once.
 
 ### The label
 
