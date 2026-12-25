@@ -4,6 +4,21 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.5] - 2026-12-25
+
+### Changed
+
+- The switch at the top shows only the rows that have content. A row that loses its last item does
+  not show any longer: the first row with content does.
+- Where the rows do not fit on the screen, the switch becomes one pill that opens a list of the
+  rows. The list closes by choosing a row, by a tap anywhere else, and by itself after eight seconds.
+
+### Fixed
+
+- A playlist whose tracks are more than Kiosk Satellite takes in one answer, 512 KB, played but
+  showed "Music Assistant: too_large" instead of its tracks. Its tracks are now asked for in shorter
+  pages.
+
 ## [0.5.4] - 2026-12-25
 
 ### Changed

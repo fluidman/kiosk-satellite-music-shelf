@@ -69,6 +69,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static final String BACK = "shelf://back";
     /** What the turning spines are called by kind: More albums, Previous stations. */
     private static final String[] KIND_WORDS = {"albums", "playlists", "stations"};
+    /** What the rows are called on the switch of the view, by kind. */
+    private static final String[] KIND_LABELS = {"ALBUMS", "PLAYLISTS", "RADIO"};
+    /** The list of the rows closes by itself after this long. */
+    private static final long MENU_MS = 8000L;
     /** The library is read again when the view opens after this long. */
     private static final long FRESH_MS = 10 * 60 * 1000L;
     /** A scan adds many items in a row. The library is read again once no event came for this long. */
@@ -189,6 +193,14 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** Seconds without a touch before an item nobody plays goes back. 0 keeps it out. */
     private long closeAfter = 30;
     private String tab = "albums";
+    /** The rows that have content, as the library was read last. The switch of the view shows these alone. */
+    private final List<String> rows = new ArrayList<>();
+    /**
+     * The list of the rows is open. Where the switch is too wide for the screen, the view shows one
+     * row and a list of the others, which this says is open.
+     */
+    private boolean menu;
+    private ScheduledFuture<?> menuShuts;
     /** Albums are read as summaries once the full records did not fit the answer. */
     private boolean slimAlbums;
     /** The letter of the index that is on, and where the row starts in its page because of it. */
@@ -259,6 +271,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private boolean queueDropped;
     /** The track list shows only its first lines until the view has drawn them so. */
     private ScheduledFuture<?> listing;
+    /** How many tracks a page of the open item holds. Less than TRACK_PAGE where Kiosk Satellite took a page of that many as too large. */
+    private int trackPage = TRACK_PAGE;
     /** The item that is out plays, or was started from here. It stays out, also once the player stops it. */
     private boolean played;
     /** Counts the items pulled out, so a late answer never lands on another one. */
@@ -385,14 +399,16 @@ public final class MusicShelfPlugin implements KioskPlugin {
             tab = which;
             letter = "";
             start = 0;
+            menu(false);
         }
         if (jumping) jump(args.subList(1, args.size()));
         else pullOut(args);
     }
 
-    /** Shows a row from its start, as choosing one of the shelf's rows does. */
+    /** Shows a row from its start, as choosing one of the shelf's rows does. The list of the rows closes. */
     private void showRow(String which) {
         tab = which;
+        menu(false);
         letter = "";
         from = 0;
         start = 0;
@@ -407,6 +423,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
      */
     private void turn(String which, boolean forward) {
         tab = which;
+        menu(false);
         letter = "";
         List<Map<String, Object>> items = shelf.get(which);
         int next = forward ? pageEnd(which, from) : before(which);
@@ -421,8 +438,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * press/&lt;button&gt; runs a button of the shelf: refresh, play, track/&lt;number&gt;, hold/&lt;number&gt;,
      * cancel, playnext/&lt;number&gt;, append/&lt;number&gt;, previous, next, mute, volume/&lt;percent&gt;,
-     * seek/&lt;seconds&gt;, shuffle, more and back. Each does what its name says; more and back turn
-     * the page of the track list.
+     * seek/&lt;seconds&gt;, shuffle, more, back and rows. Each does what its name says; more and back turn
+     * the page of the track list, and rows opens and closes the list of the rows.
      */
     private void press(List<String> args) {
         if (args.isEmpty()) return;
@@ -473,9 +490,27 @@ public final class MusicShelfPlugin implements KioskPlugin {
             case "back":
                 turnTracks(false);
                 break;
+            case "rows":
+                menu(!menu);
+                break;
             default:
                 break;
         }
+    }
+
+    /** The list of the rows opens or closes. Open, it closes by itself after a while. */
+    private void menu(boolean open) {
+        if (menuShuts != null) menuShuts.cancel(false);
+        menuShuts = null;
+        if (menu == open) return;
+        menu = open;
+        if (open) menuShuts = timer.schedule(this::shutMenu, MENU_MS, TimeUnit.MILLISECONDS);
+        publishLibrary(loading);
+    }
+
+    private synchronized void shutMenu() {
+        menuShuts = null;
+        menu(false);
     }
 
     @Override
@@ -498,6 +533,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
         cancel();
         if (unfolding != null) unfolding.cancel(false);
         unfolding = null;
+        if (menuShuts != null) menuShuts.cancel(false);
+        menuShuts = null;
+        menu = false;
         if (revealing != null) revealing.cancel(false);
         revealing = null;
         if (listing != null) listing.cancel(false);
@@ -689,6 +727,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             // Each kind has its first page: the shelf stands, while the rest is still being read.
             loading = false;
             sort();
+            keepRow();
             keepLetter();
             publishLibrary(false);
         }
@@ -696,6 +735,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         fetching = false;
         loadedAt = System.currentTimeMillis();
         sort();
+        keepRow();
         keepLetter();
         publishLibrary(false);
         readArtists();
@@ -1023,8 +1063,29 @@ public final class MusicShelfPlugin implements KioskPlugin {
         unfold();
     }
 
-    /** After the library or the row changed: the page still begins where the letter that is on has its first item. */
+    /** After the library was read: which rows have content. The switch of the view shows these alone. */
+    private void keepRow() {
+        rows.clear();
+        for (String kind : KINDS) if (!shelf.get(kind).isEmpty()) rows.add(kind);
+    }
+
+    /**
+     * After the library or the row changed: the page still begins where the letter that is on has its
+     * first item. A row that has no items while another has does not show: the first that has does.
+     */
     private void keepLetter() {
+        // While the first pages are still being read, a row is empty because it was cleared for that.
+        if (!loading && shelf.get(tab).isEmpty()) {
+            String filled = rows.isEmpty() ? null : rows.get(0);
+            if (filled != null) {
+                tab = filled;
+                letter = "";
+                from = 0;
+                menu(false);
+                shelve();
+                publishAlbum();
+            }
+        }
         List<Map<String, Object>> items = shelf.get(tab);
         int place = firstWith(letter);
         if (!letter.isEmpty() && place < 0) letter = "";
@@ -1242,6 +1303,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         trackMappings.clear();
         trackLengths.clear();
         trackIds.clear();
+        trackPage = TRACK_PAGE;
         readTracks(out, ticket, 0, true);
     }
 
@@ -1252,7 +1314,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         args.put("provider_instance_id_or_domain", text(out.get("p")).isEmpty() ? "library" : text(out.get("p")));
         // Albums and playlists are asked for by limit and offset. A radio station names its tracks whole.
         if (row != 2) {
-            args.put("limit", Integer.valueOf(TRACK_PAGE));
+            args.put("limit", Integer.valueOf(trackPage));
             if (offset > 0) args.put("offset", Integer.valueOf(offset));
         }
         try {
@@ -1265,6 +1327,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private synchronized void tracks(boolean ok, Object data, String error, int ticket, int offset, boolean first) {
         if (host == null || album == null || ticket != opened) return;
         if (!ok) {
+            if (error != null && error.startsWith("too_large") && trackPage > TRACK_PAGE / 10) {
+                // Kiosk Satellite takes 512 KB for an answer. Tracks that say much, as a service's do, are
+                // more in a page of 500: that page is asked for again, and the rest in half as many.
+                trackPage /= 2;
+                readTracks(album, ticket, offset, first);
+                return;
+            }
             if (!first) {
                 // The list shows the pages that came.
                 host.log("Music Shelf: the rest of the tracks did not load (" + error + ")");
@@ -1340,7 +1409,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             begin(album, ticket);
         }
         // A full page says that more may come.
-        if (sent.size() >= TRACK_PAGE && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
+        if (sent.size() >= trackPage && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
     }
 
     /**
@@ -1823,6 +1892,19 @@ public final class MusicShelfPlugin implements KioskPlugin {
                 data.put(kind, kind.equals(tab) ? page(tab) : new ArrayList<Map<String, Object>>());
             }
             data.put("tab", tab);
+            // The rows that have content, each with its name on the switch, and how many letters the
+            // longest name has: the view makes the list of the rows as wide as that. The row that
+            // shows is among them, as a gesture may show a row that is empty.
+            List<Object> switchRows = new ArrayList<>();
+            int longest = 0;
+            for (int kind = 0; kind < KINDS.length; kind++) {
+                if (!rows.contains(KINDS[kind]) && !KINDS[kind].equals(tab)) continue;
+                switchRows.add(Arrays.asList(KINDS[kind], KIND_LABELS[kind]));
+                longest = Math.max(longest, KIND_LABELS[kind].length());
+            }
+            data.put("rows", switchRows);
+            data.put("rowsLong", Integer.valueOf(longest));
+            data.put("menu", Boolean.valueOf(menu));
             data.put("letter", letter);
             data.put("start", Integer.valueOf(start));
             data.put("window", Integer.valueOf(window));

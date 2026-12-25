@@ -4,7 +4,8 @@ The plugin has five commands. Each has its link on its page in the Plugin Manage
 link, a gesture or Home Assistant can run them.
 
 - `ks://plugin/music-shelf/open` shows the shelf and puts an open item back.
-- `ks://plugin/music-shelf/open/<row>` shows a row: `albums`, `playlists` or `radios`.
+- `ks://plugin/music-shelf/open/<row>` shows a row: `albums`, `playlists` or `radios`. A row without
+  items shows too, with a notice. The switch at the top names only the rows that have items.
 - `ks://plugin/music-shelf/open/<row>/<letter>` starts the row with the items under that letter.
 - `ks://plugin/music-shelf/open/<row>/more` shows the next page of the row, and
   `ks://plugin/music-shelf/open/<row>/back` the previous one.
@@ -18,5 +19,6 @@ link, a gesture or Home Assistant can run them.
 - `ks://plugin/music-shelf/pause` pauses, or goes on.
 - `ks://plugin/music-shelf/press/<button>` runs a button of the shelf: `refresh`, `play`,
   `track/<number>`, `hold/<number>`, `cancel`, `playnext/<number>`, `append/<number>`, `previous`,
-  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, and `more` and `back`, which
-  turn the page of the track list.
+  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, `more` and `back`, which turn
+  the page of the track list, and `rows`, which opens and closes the list of the rows where the
+  switch is too wide for the screen.

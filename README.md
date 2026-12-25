@@ -29,6 +29,8 @@ next to it.
 - Hold a track to play it next or to add it to the end of the queue.
 - **SHELF** puts the item back and stops the music. Hold it to put the item back and keep playing.
 - Dark or light look, or whatever the kiosk is set to.
+- The switch at the top shows only the rows that have content. Where they do not fit, it becomes a
+  list.
 - Works as a view or as a dashboard card.
 
 Radio stations are on the shelf too. They get their own look later, as do podcasts, audiobooks and
@@ -90,7 +92,7 @@ has. It sends nothing anywhere else and never sees the Music Assistant token.
 
 ```sh
 python tools/stage.py    # rewrite the templates after a change to the stage
-python tools/test.py     # compile, 121 checks of the plugin, the templates, a built package
+python tools/test.py     # compile, 132 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip
 ```
 
