@@ -218,6 +218,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private ScheduledFuture<?> queueRead;
     /** The player is read now and then while a playlist is out. */
     private ScheduledFuture<?> tapeRead;
+    /** What the cassette that is out waits for before it plays: the player's entity and its tracks, both read. */
+    private boolean playerIn, tracksIn, began;
+    private boolean playerOk;
+    private Object playerReading;
     private ScheduledFuture<?> closesAt;
     private String loadError;
     /** What the template last asked for. The view shows it with the readings on. */
@@ -1113,14 +1117,30 @@ public final class MusicShelfPlugin implements KioskPlugin {
     }
 
     /**
-     * A playlist that comes out is a cassette, and it plays at once. While it is out the player is read
-     * now and then, so that the tape stands where the playlist is.
+     * A playlist that comes out is a cassette, and it plays at once: once the player and its tracks
+     * are read, as the track that plays tells whether it plays already. While it is out the player is
+     * read now and then, so that the tape stands where the playlist is.
      */
     private void cassette(Map<String, Object> out, int ticket) {
         if (tapeRead != null) tapeRead.cancel(false);
         tapeRead = timer.scheduleAtFixedRate(this::wind, TAPE_MS, TAPE_MS, TimeUnit.MILLISECONDS);
+        began = false;
+        playerIn = false;
+        tracksIn = false;
         if (host == null || player.isEmpty()) return;
-        readEntity((ok, data, error) -> started(ok, data, out, ticket));
+        readEntity((ok, data, error) -> {
+            playerOk = ok;
+            playerReading = data;
+            playerIn = true;
+            begin(out, ticket);
+        });
+    }
+
+    /** The cassette plays once the player and its tracks are both read. Once for the item that is out. */
+    private synchronized void begin(Map<String, Object> out, int ticket) {
+        if (began || !playerIn || !tracksIn || host == null || player.isEmpty()) return;
+        began = true;
+        started(playerOk, playerReading, out, ticket);
     }
 
     /**
@@ -1134,10 +1154,14 @@ public final class MusicShelfPlugin implements KioskPlugin {
             // It plays already, or waits paused: nothing is started. The queue says where the tape stands.
             if ("paused".equals(state)) call("media_play", Collections.<String, Object>emptyMap());
             played = true;
+            sayPlays(true);
             readQueueSoon();
+            wind();
             return;
         }
         playAlbum();
+        // The playlist was asked for. The next reading of the player says whether it plays.
+        sayPlays(true);
     }
 
     /** Reads the player for where the tape stands. */
@@ -1149,31 +1173,38 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * Where the tape of the playlist that is out stands: the tracks before the one that plays, in the
      * order the player plays them, which is the queue's where it is known. The view adds how far the
-     * track that plays has got.
+     * track that plays has got. The reading says too whether the player plays the playlist at all,
+     * which the view cannot tell from the entity alone on every Music Assistant.
      */
     private synchronized void wound(boolean ok, Object data) {
-        if (host == null || album == null || !"playlists".equals(album.get("tab"))) return;
-        String now = ok ? text(attributes(data).get("media_content_id")) : "";
-        if (now.isEmpty() || !playsThis(data)) return;
+        if (host == null || album == null || !"playlists".equals(album.get("tab")) || !ok) return;
+        boolean plays = playsThis(data);
+        String now = plain(text(attributes(data).get("media_content_id")));
         long stood = 0;
         boolean found = false;
-        if (queueUris.isEmpty() || queueDropped) {
-            for (Map<String, Object> track : allTracks) {
-                if (found) break;
-                found = text(track.get("uri")).equals(now);
-                if (!found) stood += length(text(track.get("uri")));
-            }
-        } else {
-            for (String uri : queueUris) {
-                if (found) break;
-                found = uri.equals(now);
-                if (!found) stood += length(uri);
+        if (plays && !now.isEmpty()) {
+            if (queueUris.isEmpty() || queueDropped) {
+                for (Map<String, Object> track : allTracks) {
+                    if (found) break;
+                    found = now.equals(plain(text(track.get("uri"))));
+                    if (!found) stood += length(text(track.get("uri")));
+                }
+            } else {
+                for (String uri : queueUris) {
+                    if (found) break;
+                    found = now.equals(plain(uri));
+                    if (!found) stood += length(uri);
+                }
             }
         }
         // A track the list does not know says nothing about where the tape is.
-        if (!found || stood == before) return;
+        if (!found || stood == before) {
+            sayPlays(plays);
+            return;
+        }
         before = stood;
         album.put("before", Long.valueOf(before));
+        album.put("plays", Boolean.valueOf(plays));
         publishAlbum();
     }
 
@@ -1228,6 +1259,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
             album.put("loading", Boolean.FALSE);
             album.put("trouble", describe(error));
             publishAlbum();
+            tracksIn = true;
+            begin(album, ticket);
             return;
         }
         List<?> sent = list(data, "tracks");
@@ -1273,8 +1306,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         album.remove("short");
         listed(ticket, 0);
-        // The tape of a cassette stands where the track that plays is, once the list knows its tracks.
-        if (first) wind();
+        // The tape of a cassette stands where the track that plays is, once the list knows its tracks,
+        // and the cassette plays once it knows whether the playlist plays already.
+        if (first) {
+            wind();
+            tracksIn = true;
+            begin(album, ticket);
+        }
         // A full page says that more may come.
         if (sent.size() >= TRACK_PAGE && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
     }
@@ -1671,9 +1709,44 @@ public final class MusicShelfPlugin implements KioskPlugin {
         });
     }
 
-    /** The player plays the item that is out, so it stays out even while it is paused. */
+    /**
+     * The player plays the item that is out, so it stays out even while it is paused. Not every Music
+     * Assistant names a playlist in the player's entity: there the track that plays says it, as the
+     * entity names it.
+     */
     private boolean playsThis(Object data) {
-        return album != null && playsName(data, text(album.get("name")));
+        if (album == null) return false;
+        if (playsName(data, text(album.get("name")))) return true;
+        if (!"playlists".equals(album.get("tab"))) return false;
+        String now = plain(text(attributes(data).get("media_content_id")));
+        if (now.isEmpty()) return false;
+        for (Map<String, Object> track : allTracks) {
+            if (now.equals(plain(text(track.get("uri"))))) return true;
+        }
+        for (String uri : queueUris) {
+            if (now.equals(plain(uri))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether the player plays the playlist that is out, said to the view, which cannot tell it from
+     * the entity alone. Published when it changes.
+     */
+    private void sayPlays(boolean plays) {
+        if (album == null || plays == Boolean.TRUE.equals(album.get("plays"))) return;
+        album.put("plays", Boolean.valueOf(plays));
+        publishAlbum();
+    }
+
+    /**
+     * A track as Music Assistant names it, library://track/3. The entity of a player names a track
+     * with the instance of its provider, library--Ab12Cd34://track/3.
+     */
+    private static String plain(String uri) {
+        int at = uri.indexOf("://");
+        int cut = uri.indexOf("--");
+        return at < 0 || cut < 0 || cut > at ? uri : uri.substring(0, cut) + uri.substring(at);
     }
 
     /** Whether the player plays the item with that name. An album's name carries its version in brackets. */
