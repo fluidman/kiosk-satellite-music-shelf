@@ -478,8 +478,8 @@ def cassette():
     over a band in its color, a window with two reels, and four keys. While the playlist plays the
     hubs turn, the one with less tape faster, and the tape winds from the left reel to the right one
     as the playlist goes on; put back, it winds back to its start. The cassette unfolds from the
-    width of its spine as a cover does. Mute and the volume stand under it, on a strip in the
-    playlist's color. The drawing is Music
+    width of its spine as a cover does. The cassette stands on a card as tall as the shelf, in the
+    playlist's color, with a hairline and mute and the volume at its foot. The drawing is Music
     Shelf's own, after the idea of a cassette. Where the playlist comes from a service, its cover
     stands at the left of the label, as the picture on the paper in a cassette's case."""
     wide, high = 420, 268
@@ -572,6 +572,10 @@ def cassette():
                                             ('mdi:skip-next', 'next'), ('mdi:shuffle', 'shuffle')]):
         ops += key(at, symbol, command)
     return {'type': 'box', 'width': e('opening ? spineW : cassetteW'), 'animate': 450,
+            # The cassette stands on a card as tall as the shelf, a little lighter than the playlist's
+            # own color: one block from the top of the shelf to the bottom, with no stage showing
+            # around the cassette.
+            'fill': e("mix(data.album.bg ?? panel, '#FFFFFF', 0.24)"),
             'child': {'type': 'column', 'align': 'stretch', 'children': [
                 {'type': 'spacer'},
                 # The drawing, and over its label the cover of a playlist from a service. Only a stack
@@ -601,14 +605,15 @@ def cassette():
                                'radius': e('unfolded * 4 / 420'), 'clip': True,
                                'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}}},
                 ]},
-                # Mute and the volume stand under the cassette, on a strip in the playlist's color like
-                # the band of its label: the stage under the cassette is dark, where the playlist's
-                # writing would not show. They come while it unfolds.
-                {'type': 'box', 'radius': 999, 'fill': e("data.album.bg ?? panel"),
-                 'margin': e('[0, (opening ? spineW : cassetteW) * 16 / 420]'),
-                 'padding': e('compact ? [4, 10] : [6, 14]'),
-                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
+                # The cassette hangs in the middle of the room above the volume, as far from the
+                # hairline as from the top of the card.
                 {'type': 'spacer'},
+                # A hairline, and under it mute and the volume at the foot of the card. They come
+                # while the cassette unfolds.
+                {'type': 'box', 'height': 1, 'fill': c('rule'), 'margin': e('[0, compact ? 16 : 26]'),
+                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350},
+                {'type': 'box', 'padding': e('compact ? [4, 14, 8, 14] : [6, 26, 14, 26]'),
+                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
             ]}}
 
 
