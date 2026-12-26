@@ -7,20 +7,23 @@
 
 # The views
 
-Music Shelf has two views, **Albums** and **Playlists**. Radio stations stand on the shelf as a
-third row, with the radio as their symbol. They get their own look later, as do podcasts and
-audiobooks.
+Music Shelf has three views, **Albums**, **Playlists** and **Audiobooks**. Radio stations stand on the
+shelf as a fourth row, with the radio as their symbol. They get their own look later, as do
+podcasts.
 
 - [Albums](albums.md): the albums as CD spines, and the album that is out and plays, with its tracks.
 - [Playlists](playlists.md): the playlists as cassettes, and the cassette that is out and plays.
+- [Audiobooks](audiobooks.md): the audiobooks as books, each as tall and as wide as its own, and
+  the book that is out and plays from where it was left, with its chapters.
 
-Both pages open with a GIF of the view, show it in the dark look on an Echo Show 5 (1st gen) and in
-the light look on a Lenovo Smart Display 10, and explain every part of it. This page is about what
-the two have in common.
+Each page opens with a GIF of the view, shows it in the dark look on an Echo Show 5 (1st gen) and in
+the light look on a Lenovo Smart Display 10, and explains every part of it. This page is about what
+the three have in common.
 
 ## The switch at the top
 
-The switch names the rows that have content: **ALBUMS**, **PLAYLISTS** and **RADIO**. A row without
+The switch names the rows that have content: **ALBUMS**, **PLAYLISTS**, **RADIO** and
+**AUDIOBOOKS**. A row without
 items is left out, and with one row alone the switch is not shown. Where the names do not fit on the
 screen, the switch becomes one pill that names the row that shows. Tap it and the list of the rows
 opens. The list closes by choosing a row, by a tap anywhere else, and by itself after eight
@@ -31,15 +34,20 @@ Choosing a row starts it at its beginning and puts an item that is out back.
 ## The shelf
 
 Swipe along the shelf to scroll. A page holds up to 200 spines, and a row up to 5,000 items. Where a
-row has more than one page, its last spine says **More albums** or **More playlists** and turns to
-the next page. The first spine of every page but the first says **Previous** and turns back.
+row has more than one page, its last spine says **More albums**, **More playlists** or **More
+audiobooks** and turns to the next page. The first spine of every page but the first says
+**Previous** and turns back.
 
 After the last spine of a row, its first spines stand again: as many as a screen holds, and every
 item once more at most. The shelf has no end that way. A tap on one of them opens the item.
 
 A spine shows a symbol at the top, the title under it, a second line at the foot and up to two
 narrow bars in the colours of the services the item is on. On an album the second line is the
-artist, on a playlist its owner. A text that is too long for the spine is cut with an ellipsis.
+artist, on a playlist its owner, on an audiobook its author. A text that is too long for the spine
+is cut with an ellipsis.
+
+A CD and a cassette have one size. An audiobook is a book and has its own: every book is as tall
+and as wide as its own, and all stand on the board of the shelf.
 
 Every item has its own colours: background, text and accent. They come from the item's address in
 the library, so an item looks the same everywhere.
@@ -67,9 +75,9 @@ spines.
 
 Under the shelf stand the letters A to Z. A letter with items is bright, one without is pale, and
 the letter that is on is marked in orange. Tap a letter and the row starts with the items under it.
-Tap the same letter again and the row starts at its beginning. Albums are sorted by artist,
-playlists and radio stations by name. Accents do not count, so an artist who begins with É stands
-under E. An item that begins with anything but a letter stands under no letter.
+Tap the same letter again and the row starts at its beginning. Albums and audiobooks are sorted by
+artist, playlists and radio stations by name. Accents do not count, so an artist who begins with É
+stands under E. An item that begins with anything but a letter stands under no letter.
 
 ## Refresh and the player
 

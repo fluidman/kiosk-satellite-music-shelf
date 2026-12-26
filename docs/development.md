@@ -17,6 +17,15 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   a track by the id its provider gives it, with the provider's instance. The plugin therefore tells
   whether the player plays the open playlist by the track that plays, by its id or, where that
   differs, by its title and length, and publishes it as `plays`.
+- Audiobooks are a fourth kind, read with `music/audiobooks/library_items`. Music Assistant has no
+  command for the chapters of a book: they are the tracks of the book itself or of one of its
+  versions, which `music/audiobooks/audiobook_versions` names. So `readChapters` asks the book for
+  its tracks first, then its versions, and takes the first that names any. A book is played on the
+  player's Music Assistant queue with `player_queues/play_media`, which goes on where the book was
+  left, and with `start_position` 0 from the first chapter. Without a queue it goes through Home
+  Assistant. Every book has a size of its own, from its address in the library and from how long it
+  is. The plugin publishes it as `w`, in standard spines, and `hf`, the part of the shelf's height
+  it takes, and where the book starts in the row as `at`.
 - Every control of the view is a dashboard link to one of the plugin's commands. This is how the
   plugin knows when the item was last touched, and it puts the item back when nobody has touched it
   for a while.
@@ -104,6 +113,11 @@ instead:
   same share as the tracks, beside a cover and beside a cassette. Wider beside a cover, as it was,
   took a second scroll for the cassette, and that does not fit in the 64 KB of a card's template
   with the audiobooks.
+- No two spines of a row of books are as wide, so the view cannot count places there: the plugin
+  says where every book starts, and the repeat places a spine by that number. The first books that
+  follow the last, and those to the right of a book that is out, stand by the same numbers, moved
+  by where that row starts. An expression cannot join two lists, so a drawing with two such rows has
+  two repeats, each with the whole of a spine's operations.
 - Only a box takes a width of its own. A column with a width is as wide as its content, whatever the
   space. So the cassette's column stands in a box.
 - A drawing cannot show a picture from the network. So the cover in a cassette's label is a box over

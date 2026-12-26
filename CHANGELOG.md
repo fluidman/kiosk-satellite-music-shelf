@@ -4,6 +4,20 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-26
+
+### Added
+
+- Audiobooks stand on the shelf as books, in a row of their own, by author. Every book is as tall
+  and as wide as its own. Pulled out, a book opens with its cover, its chapters and the playback
+  controls, and it goes on where it was left. A tap on the cover starts it over. This needs a
+  provider for audiobooks in Music Assistant.
+
+### Changed
+
+- The row of the spines to the right of an item that is out is as wide as the tracks, beside a
+  cover and beside a cassette. It was wider beside a cover.
+
 ## [0.5.8] - 2026-12-26
 
 ### Changed
