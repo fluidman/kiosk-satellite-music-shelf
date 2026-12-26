@@ -14,10 +14,11 @@ and the cassette comes out where its spine stood, and it plays at once.
 
 ## The shelf
 
-Playlists always stand by name. A cassette spine is a little wider than the spine of a CD. It
-shows a cassette as its symbol at the top, the name of the playlist under it and its owner at the
-foot: a person, or the service the playlist comes from. At the very foot stand the bars of the
-services the playlist is on. A playlist of your own has none.
+Playlists always stand by name. A cassette spine is a little wider than the spine of a CD, and it
+ends lower, as a cassette does on a real shelf: a little lower on a short screen, lower still on a
+tall one. It shows a cassette as its symbol at the top, the name of the playlist under it and its
+owner at the foot: a person, or the service the playlist comes from. At the very foot stand the
+bars of the services the playlist is on. A playlist of your own has none.
 
 Every playlist has its own colours: background, text and accent. They come from the playlist's
 address in the library, so a playlist looks the same everywhere.

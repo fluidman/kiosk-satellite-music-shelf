@@ -14,7 +14,7 @@
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
 
-<img src="docs/preview.gif" alt="Music Shelf in the dark look on an Echo Show 5 and in the light look on a Lenovo Smart Display 10: the albums shelf with an album pulled out, and the playlists shelf with a cassette pulled out and playing" width="788">
+<img src="docs/preview.gif" alt="Music Shelf in the dark look on an Echo Show 5 and in the light look on a Lenovo Smart Display 10: the albums shelf with an album pulled out and playing, and the playlists shelf with a cassette pulled out and playing" width="788">
 
 </div>
 
@@ -24,8 +24,8 @@ albums as CD spines, playlists as cassettes. Swipe along the shelf or tap a lett
 artist. Tap a spine and the item comes out where it stood, with its tracks and the player controls
 next to it.
 
-- A playlist starts playing as soon as you pull it out. While it plays, the reels turn and the tape
-  winds from one reel to the other.
+- An album or a playlist starts playing as soon as you pull it out. While a playlist plays, the
+  reels turn and the tape winds from one reel to the other.
 - Hold a track to play it next or to add it to the end of the queue.
 - **SHELF** puts the item back and stops the music. Hold it to put the item back and keep playing.
 - Dark or light look, or whatever the kiosk is set to.

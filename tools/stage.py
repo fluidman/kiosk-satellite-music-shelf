@@ -137,11 +137,12 @@ def button(symbol, size, color, tap, pad=6):
             'child': icon(symbol, size, color)}
 
 
-def label(field, short, tall):
+def label(field, short, tall, height='box.h'):
     """The text of a spine, cut to what fits: short on a short screen, tall otherwise. Each is the
-    height the spine leaves, the width of a character, and the least and the most characters."""
+    height the spine leaves, the width of a character, and the least and the most characters. height
+    is how long the spine is from its top to its foot."""
     def fits(room, per, least, most):
-        count = f'clamp(floor((box.h - {room}) / {per}), {least}, {most})'
+        count = f'clamp(floor(({height} - {room}) / {per}), {least}, {most})'
         return (f"len(item.{field}) > {count} ? slice(item.{field}, 0, {count} - 1)"
                 f" + '\u2026' : item.{field}")
     return e(f'compact ? ({fits(*short)}) : ({fits(*tall)})')
@@ -168,7 +169,11 @@ def spine(origin, back=False, shift=None):
            " || item.name == attr(who, 'media_album_name')))")
     # Two bars of services at most, so that 200 spines keep within the 2000 operations of a drawing.
     bar = '(spineW - 8) / min(len(item.sv ?? []), 2)'
-    body = {'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'), 'r': 3}
+    # A cassette is lower than a CD, as on a real shelf: it stands on the board and ends lower. A
+    # short screen lowers it a little, a tall one more. drop is how far its top is under the others.
+    drop = "(tab == 'playlists' ? box.h * (compact ? 0.1 : 0.24) : 0)"
+    height = f'(box.h - {drop})'
+    body = {'x': e(drop), 'y': e('-spineW'), 'w': e(height), 'h': e('spineW'), 'r': 3}
     return [
         {'type': 'group', 'translate': e(f'[{seat} * step, 0]'), 'rotate': 90, 'ops': [
             {**body, 'type': 'rect', 'fill': e(f'{turning} ? chip : item.bg')},
@@ -183,20 +188,20 @@ def spine(origin, back=False, shift=None):
                                    'colors': ['rgba(0, 0, 0, .22)', 'rgba(255, 255, 255, .12)',
                                               'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, .30)'],
                                    'stops': [0, 0.33, 0.67, 1]}},
-             'stroke': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 0, 'x2': e('box.h'), 'y2': 0,
+             'stroke': {'gradient': {'type': 'linear', 'x1': e(drop), 'y1': 0, 'x2': e('box.h'), 'y2': 0,
                                      'colors': e(f"{lit} ? ['{ACCENT}', '{ACCENT}', '{CLEAR}', '{CLEAR}']"
                                                  f" : ['{CLEAR}', '{CLEAR}', '{CLEAR}', '{CLEAR}']"),
-                                     'stops': e('[0, 3 / box.h, 3 / box.h, 1]')}},
+                                     'stops': e(f'[0, 3 / {height}, 3 / {height}, 1]')}},
              'width': e(f'{lit} ? 4 : 2')},
             # The title starts under the genre. The artist ends above the services.
-            {'type': 'text', 'x': e('spineW * 1.3'), 'y': e('-spineW / 2'),
+            {'type': 'text', 'x': e(f'{drop} + spineW * 1.3'), 'y': e('-spineW / 2'),
              'size': e('compact ? 11 : 14'), 'weight': 'semibold', 'align': 'start',
              'baseline': 'middle', 'fill': e(f'{turning} ? ink : item.fg'),
-             'text': label('name', (50, 12.6, 6, 17), (62, 15.4, 8, 32))},
+             'text': label('name', (50, 12.6, 6, 17), (62, 15.4, 8, 32), height)},
             {'type': 'text', 'x': e('box.h - 16'), 'y': e('-spineW / 2'),
              'size': e('compact ? 8 : 10'), 'align': 'end', 'baseline': 'middle',
              'fill': e(f'{turning} ? muted : item.fg'), 'opacity': 0.8,
-             'text': label('sub', (50, 9.4, 8, 23), (62, 13.1, 10, 40))},
+             'text': label('sub', (50, 9.4, 8, 23), (62, 13.1, 10, 40), height)},
             # One bar for each service the item is on, at the foot.
             {'type': 'rect', 'x': e('box.h - 8'), 'y': e(f'-4 - {bar} + 1.5'), 'w': 4,
              'h': e(f'{bar} - 1.5'), 'r': 1, 'fill': e('item.sv[0]'), 'visible': e('len(item.sv ?? []) > 0')},
@@ -204,13 +209,13 @@ def spine(origin, back=False, shift=None):
              'h': e(f'{bar} - 1.5'), 'r': 1, 'fill': e('item.sv[1]'), 'visible': e('len(item.sv ?? []) > 1')},
             # The whole spine opens the item and says how tall the shelf is. A spine that turns asks
             # for the next page of its row, or for the one before.
-            {'type': 'hit', 'x': 0, 'y': e('-spineW'), 'w': e('box.h'), 'h': e('spineW'),
+            {'type': 'hit', 'x': e(drop), 'y': e('-spineW'), 'w': e(height), 'h': e('spineW'),
              'tap': link('open') if back else
                     link('open', e(f"{turning} ? (item.more == true ? tab + '/more' : tab + '/back')"
                                    f" : tab + '/' + {place} + '/' + floor(box.h)"))},
         ]},
         # The genre, or the way the spine turns.
-        {'type': 'icon', 'cx': e(f'{seat} * step + spineW / 2'), 'cy': e('spineW * 0.62'),
+        {'type': 'icon', 'cx': e(f'{seat} * step + spineW / 2'), 'cy': e(f'{drop} + spineW * 0.62'),
          'size': e('spineW * 0.5'), 'icon': e('item.gi'), 'fill': e(f"{turning} ? '{ACCENT}' : item.fg"),
          'opacity': 0.85, 'visible': e('item.gi != ""')},
     ]

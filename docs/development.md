@@ -7,8 +7,10 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   and the tracks of the open item, 500 at a time. It publishes one page of the shelf, which rows
   have content, and one page of the track list as card data, which the host takes 64 KB of for
   everything together. The whole library stays in the plugin.
-  It starts an album at one track and adds tracks with `player_queues/play_media`, and it reads the
-  queue for the shuffled order. While a playlist is open, the plugin reads the player's entity every
+  An item plays as soon as it comes out, an album as a cassette does: the plugin reads the player
+  once and starts the item unless the player plays it already. It starts an album at one track and
+  adds tracks with `player_queues/play_media`, and it reads the queue for the shuffled order. While
+  a playlist is open, the plugin reads the player's entity every
   four seconds so the cassette's tape shows where the playlist is. The plugin reports the tape
   length and how far the tracks before the playing one reach, and the view adds how far that track
   has got. Not every Music Assistant names the playlist in the player's entity, and the entity names

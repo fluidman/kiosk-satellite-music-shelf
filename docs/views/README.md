@@ -11,7 +11,7 @@ Music Shelf has two views, **Albums** and **Playlists**. Radio stations stand on
 third row, with the radio as their symbol. They get their own look later, as do podcasts and
 audiobooks.
 
-- [Albums](albums.md): the albums as CD spines, and the album that is out with its tracks.
+- [Albums](albums.md): the albums as CD spines, and the album that is out and plays, with its tracks.
 - [Playlists](playlists.md): the playlists as cassettes, and the cassette that is out and plays.
 
 Both pages open with a GIF of the view, show it in the dark look on an Echo Show 5 (1st gen) and in
@@ -89,9 +89,9 @@ Assistant cannot be reached, the shelf says why. What to do then is in the READM
 
 ## What goes back by itself
 
-An item that you only browse goes back after 30 seconds without a touch. The time is the setting
-**Back to the shelf after**; 0 keeps every item out. An item that plays, or that was started from
-the shelf, stays out until you put it back.
+An item that is not played, as when no player is set, goes back after 30 seconds without a touch.
+The time is the setting **Back to the shelf after**; 0 keeps every item out. An item that plays, or
+that was started from the shelf, stays out until you put it back.
 
 Leaving the view puts an item that is out back too. The music goes on, and the next visit starts at
 the shelf.

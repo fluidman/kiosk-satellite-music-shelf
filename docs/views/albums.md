@@ -4,13 +4,13 @@
     <img src="../logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="albums.gif" alt="The albums shelf on an Echo Show 5: an album is pulled out where it stood, the row beside it scrolls, and the album goes back" width="788">
+  <img src="albums.gif" alt="The albums shelf on an Echo Show 5: an album is pulled out where it stood and plays, the row beside it scrolls, and the album goes back" width="788">
 </div>
 
 # Albums
 
 The albums of your Music Assistant library stand on the shelf like CDs, one spine each. Tap a spine
-and the album comes out where it stood: its cover, its tracks and the playback controls.
+and the album comes out where it stood and plays: its cover, its tracks and the playback controls.
 
 ## The shelf
 
@@ -58,6 +58,9 @@ as the shelf. The albums after it stand to the right of the tracks, in a row tha
 to see more, and tap one and that album comes out instead. After the last album of the row, the
 first ones follow, up to the album that is open. The row goes round once.
 
+The album plays at once. It starts the album when the player plays something else or nothing. It
+goes on where the album was paused. While the album plays already, nothing is started.
+
 Tap the cover to play the album from its first track. An album without artwork shows its first
 letter instead.
 
@@ -74,7 +77,7 @@ how long they take together, the **SHELF** pill, the progress bar and the track 
 | Control | What it does |
 | --- | --- |
 | The spine of the album | Puts the album back. The music goes on. |
-| An album to the right | Puts the open album back and comes out itself. |
+| An album to the right | Puts the open album back, comes out itself and plays. |
 | Cover | Plays the album from its first track. |
 | Previous, Next | Skip to the previous or the next track of the album. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the album plays. Goes on while the album is paused. Starts the album when the player plays something else or nothing. |
@@ -102,8 +105,9 @@ The list shows 100 tracks on a page. Its last line, **More tracks**, turns to th
 
 ## Going back
 
-An album that you only browse goes back by itself after 30 seconds without a touch. The setting
-**Back to the shelf after** changes the time, and 0 keeps every album out. An album that plays, or
+An album that is not played, as when no player is set, goes back by itself after 30 seconds
+without a touch. The setting **Back to the shelf after** changes the time, and 0 keeps every album
+out. An album that plays, or
 that was started from the shelf, stays out until it is put back. More on this is in
 [The views](README.md).
 

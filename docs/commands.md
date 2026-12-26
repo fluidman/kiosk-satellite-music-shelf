@@ -12,8 +12,8 @@ link, a gesture or Home Assistant can run them.
 - `ks://plugin/music-shelf/open/<row>/<place>/<height>` pulls out the item at that place of the page
   that is showing. The first place is the spine that turns back on every page but the first. The
   height says how tall the shelf is, which the spine's tap passes on so the cover is made as wide.
-  Without it the view takes a guess. A row that is not showing is shown from its start first. A
-  playlist that is pulled out starts playing at once.
+  Without it the view takes a guess. A row that is not showing is shown from its start first. An
+  album or a playlist that is pulled out starts playing at once. A radio station is only shown.
 - `ks://plugin/music-shelf/close` puts an item back, and the music goes on.
 - `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
 - `ks://plugin/music-shelf/pause` pauses, or goes on.
