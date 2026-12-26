@@ -125,10 +125,12 @@ public final class PlayHarness {
         return size;
     }
 
-    /** What Music Assistant has: 450 albums, 46 playlists, 3 radio stations, and what their tracks are. */
+    /** What Music Assistant has: 450 albums, 46 playlists, 3 radio stations, 12 audiobooks of 7 chapters, and what their tracks are. */
     private static final int ALBUMS = 450;
     private static final int PLAYLISTS = 46;
     private static final int RADIOS = 3;
+    private static final int AUDIOBOOKS = 12;
+    private static final int CHAPTERS = 7;
     private static final int TRACKS = 600;
     private static final int PLAYLIST_TRACKS = 520;
 
@@ -239,7 +241,14 @@ public final class PlayHarness {
                 later(() -> callback.onResult(false, null, "too_large"), 60);
                 return;
             }
-            later(() -> callback.onResult(true, answer(command, args), null), 60);
+            // As the host does: what a command refuses comes back as an error, never as silence.
+            later(() -> {
+                try {
+                    callback.onResult(true, answer(command, args), null);
+                } catch (RuntimeException refused) {
+                    callback.onResult(false, null, refused.toString());
+                }
+            }, 60);
         }
 
         @Override
@@ -290,11 +299,20 @@ public final class PlayHarness {
                 // A page of what was asked for, by limit and offset, as Music Assistant serves it.
                 libraryCalls.incrementAndGet();
                 boolean albums = command.contains("albums");
-                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : noRadios ? 0 : RADIOS;
+                boolean books = command.contains("audiobooks");
+                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : books ? AUDIOBOOKS : noRadios ? 0 : RADIOS;
                 int limit = ((Number) args.get("limit")).intValue();
                 int offset = ((Number) args.get("offset")).intValue();
                 List<Object> out = new ArrayList<>();
                 for (int i = offset; i < Math.min(offset + limit, count); i++) {
+                    if (books) {
+                        // An audiobook names its authors and who reads it. Its id is no album's.
+                        out.add(map("uri", "library://audiobook/b" + i, "name", "Book " + i,
+                                    "authors", Arrays.asList(map("name", artist(i))),
+                                    "narrators", Arrays.asList(map("name", "Reader " + i % 3)),
+                                    "item_id", "b" + i, "provider", "library", "duration", 600 + 37 * i));
+                        continue;
+                    }
                     if (!albums) {
                         out.add(command.contains("playlists")
                             ? map("uri", "library://playlist/" + i, "name", "Playlist " + i, "owner", i == 3 ? "Spotify" : "Nova",
@@ -327,7 +345,32 @@ public final class PlayHarness {
                 }
                 return out;
             }
+            if (command.equals("music/audiobooks/audiobook_versions")) {
+                // A book has one version, on the local files, and that version has the chapters as its tracks.
+                String id = String.valueOf(args.get("item_id"));
+                return Arrays.asList(map("uri", "filesystem_local://audiobook/v" + id, "item_id", "v" + id,
+                                         "provider", "filesystem_local", "name", "Book " + id.substring(1)));
+            }
+            if (command.equals("music/albums/album_tracks") && String.valueOf(args.get("item_id")).startsWith("b")) {
+                // Asked for tracks as it is, a book is not an album: that is refused.
+                throw new IllegalArgumentException("InvalidDataError: " + args.get("item_id") + " is not an album");
+            }
             if (command.endsWith("_tracks")) {
+                if (String.valueOf(args.get("item_id")).startsWith("vb")) {
+                    // The chapters of a version of a book, a page by limit and offset.
+                    int book = Integer.parseInt(String.valueOf(args.get("item_id")).substring(2));
+                    int limit = args.get("limit") instanceof Number ? ((Number) args.get("limit")).intValue() : CHAPTERS;
+                    int offset = args.get("offset") instanceof Number ? ((Number) args.get("offset")).intValue() : 0;
+                    List<Object> out = new ArrayList<>();
+                    for (int k = offset; k < Math.min(offset + limit, CHAPTERS); k++) {
+                        out.add(map("name", "Chapter " + (k + 1), "duration", 300 + 37 * k,
+                                    "uri", "library://track/" + (90000 + book * 10 + k),
+                                    "provider_mappings", Arrays.asList(
+                                        map("provider_domain", "filesystem_local", "item_id", "ch" + book + "_" + k, "audio_format",
+                                            map("content_type", "audio/mpeg", "bit_rate", 48000)))));
+                    }
+                    return out;
+                }
                 // An album has 600 tracks, a playlist 520 and a radio station 5. Albums and playlists
                 // answer a page by limit and offset, as Music Assistant does; a radio station names its tracks whole.
                 boolean radios = command.contains("radios");
@@ -391,11 +434,12 @@ public final class PlayHarness {
               "the spine that turns says what it does: " + item(albums, per));
         check(!item(albums, 0).containsKey("l") && !item(albums, 0).containsKey("da"),
               "what only the plugin keeps is not published: " + item(albums, 0).keySet());
-        check(host.libraryCalls.get() == 5, "the library is read in five pages: three of albums, one of playlists, one of radio, got " + host.libraryCalls.get());
+        check(host.libraryCalls.get() == 6, "the library is read in six pages: three of albums, one of playlists, one of radio, one of audiobooks, got " + host.libraryCalls.get());
         check(host.maCalls.get(0).endsWith("music/albums/library_items {limit=200, offset=0, summary=false}")
-                  && host.maCalls.get(3).endsWith("music/albums/library_items {limit=200, offset=200, summary=false}")
-                  && host.maCalls.get(4).endsWith("music/albums/library_items {limit=200, offset=400, summary=false}"),
-              "each page is asked for by limit and offset: " + join(host.maCalls.subList(0, 5)));
+                  && host.maCalls.get(3).endsWith("music/audiobooks/library_items {limit=200, offset=0}")
+                  && host.maCalls.get(4).endsWith("music/albums/library_items {limit=200, offset=200, summary=false}")
+                  && host.maCalls.get(5).endsWith("music/albums/library_items {limit=200, offset=400, summary=false}"),
+              "each page is asked for by limit and offset: " + join(host.maCalls.subList(0, 6)));
         Map<String, Object> first = item(albums, 0);
         check("Artist 0".equals(first.get("sub")), "the first album is by Artist 0, got " + first.get("sub"));
         check(Arrays.asList("#8CCBFF").equals(first.get("sv")), "the services of a spine: " + first.get("sv"));
@@ -885,9 +929,9 @@ public final class PlayHarness {
         // is too wide for the screen, the view shows one row and a list of the others: that list
         // closes by choosing a row, and by itself.
         check(Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
-                            Arrays.asList("radios", "RADIO")).equals(library().get("rows"))
-                  && Integer.valueOf(9).equals(library().get("rowsLong")),
-              "the switch names the three rows that have content, and the longest of their names: "
+                            Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS")).equals(library().get("rows"))
+                  && Integer.valueOf(10).equals(library().get("rowsLong")),
+              "the switch names the four rows that have content, and the longest of their names: "
               + library().get("rows") + ", " + library().get("rowsLong"));
         ask("open", "radios");
         pause(1100);
@@ -913,13 +957,15 @@ public final class PlayHarness {
         ask("press", "refresh");
         pause(1200);
         check("albums".equals(library().get("tab"))
-                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS")).equals(library().get("rows")),
+                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
+                                   Arrays.asList("audiobooks", "AUDIOBOOKS")).equals(library().get("rows")),
               "a row without items is not on the switch, and the first with items shows: " + library().get("tab")
               + ", " + library().get("rows"));
         ask("open", "radios");
         pause(1100);
         check("radios".equals(library().get("tab")) && row("radios").isEmpty()
-                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"), Arrays.asList("radios", "RADIO"))
+                  && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
+                                   Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS"))
                       .equals(library().get("rows")),
               "a gesture shows the empty row, and the switch names it: " + library().get("rows"));
         host.noRadios = false;
@@ -1011,8 +1057,74 @@ public final class PlayHarness {
         check(!host.cards.containsKey("album") && !host.services.contains("media_stop {}"),
               "stop on an item the player no longer plays stops nothing: " + host.services);
         host.entity = map("state", "idle", "attributes", map());
+
+        // Audiobooks are a row of their own. A book names its author and who reads it, and its tracks
+        // are its chapters. Music Assistant has no command for those: the book is asked for its
+        // versions, and the tracks of the first that names any are its chapters.
+        ask("open", "audiobooks");
+        pause(600);
+        check("audiobooks".equals(library().get("tab")) && row("audiobooks").size() == AUDIOBOOKS
+                  && "Book 0".equals(item(row("audiobooks"), 0).get("name")) && "Artist 0".equals(item(row("audiobooks"), 0).get("sub"))
+                  && "Reader 0".equals(item(row("audiobooks"), 0).get("nar"))
+                  && "mdi:book-open-variant".equals(item(row("audiobooks"), 0).get("gi")),
+              "the audiobook row shows its books with their author and who reads them: " + item(row("audiobooks"), 0));
+        // No two books are as wide or as tall: each says both, and where it starts in the row.
+        boolean sizes = true;
+        {
+            double starts = 0;
+            for (Object spine : row("audiobooks")) {
+                double w = ((Number) ((Map<?, ?>) spine).get("w")).doubleValue();
+                double hf = ((Number) ((Map<?, ?>) spine).get("hf")).doubleValue();
+                sizes &= w >= 0.85 && w <= 1.95 && hf >= 0.8 && hf <= 1.0
+                    && Math.abs(((Number) ((Map<?, ?>) spine).get("at")).doubleValue() - starts) < 0.001;
+                starts += w + 0.1;
+            }
+            sizes &= starts > 12;
+        }
+        check(sizes, "every book says how wide and how tall it is, and where it starts");
+        host.entity = map("state", "idle", "attributes", map("active_queue", "RINCON_1"));
+        calls = host.maCalls.size();
+        host.services.clear();
+        ask("open", "audiobooks", String.valueOf(place(row("audiobooks"), "Book 5")));
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check("Book 5".equals(album().get("name")) && "7 chapters \u00b7 48 min \u00b7 Reader 2".equals(album().get("meta"))
+                  && ((List<?>) album().get("tracks")).size() == CHAPTERS
+                  && "Chapter 1".equals(item((List<?>) album().get("tracks"), 0).get("title")),
+              "a book that comes out lists its chapters, how long they take and who reads it: " + album().get("meta"));
+        check(asked.contains("music/albums/album_tracks {item_id=b5, provider_instance_id_or_domain=library, limit=500}")
+                  && asked.contains("music/audiobooks/audiobook_versions {item_id=b5, provider_instance_id_or_domain=library}")
+                  && asked.contains("music/albums/album_tracks {item_id=vb5, provider_instance_id_or_domain=filesystem_local, limit=500}"),
+              "the book as it is, then its versions, then the tracks of a version: " + join(asked));
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace}")
+                  && host.services.isEmpty(),
+              "a book that comes out plays where it was left, over the queue of the player and without a position to start at: " + join(asked));
+        // A tap on the cover starts the book over.
+        calls = host.maCalls.size();
+        ask("press", "play");
+        pause(500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace, start_position=0}"),
+              "a tap on the cover starts the book at its first chapter: " + join(asked));
+        plugin.execute("close", map());
+        pause(300);
+        // A book that plays already is left alone: the entity does not name it, the chapter that plays does.
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "Chapter 3",
+                "media_duration", 374, "media_content_id", "library://track/90052"));
+        calls = host.maCalls.size();
+        host.services.clear();
+        ask("open", "audiobooks", "5");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check(Boolean.TRUE.equals(album().get("plays")) && host.services.isEmpty()
+                  && asked.stream().noneMatch(call -> call.startsWith("player_queues/play_media")),
+              "a book that plays already is left alone: " + asked);
+        plugin.execute("close", map());
+        pause(300);
+        host.entity = map("state", "idle", "attributes", map());
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "look", "Light", "server", ""));
         plugin.stop();
+
         pause(200);
     }
 }

@@ -148,14 +148,19 @@ def label(field, short, tall, height='box.h'):
     return e(f'compact ? ({fits(*short)}) : ({fits(*tall)})')
 
 
-def spine(origin, back=False, shift=None):
+def spine(origin, back=False, shift=None, where=None):
     """One item on the shelf, as the operations of a drawing that repeats them over a row. origin is
     where its place in the whole row is counted from: "start" on the shelf, a number in the row of
     the item that is out. The symbol of the genre sits at the top, the title runs down from under
     it, the artist ends above the colors of the services at the foot. back is the spine of the item
     that is out itself, which stands beside its cover or its cassette: a tap on it puts it back.
     shift stands the spine that many places further along the row, for a repeat that follows
-    another over the same row: its place in the row is still counted from origin.
+    another over the same row: its place in the row is still counted from origin. shift says how many
+    spines the repeat stands further along the row, as an expression without the = that marks one.
+    where says how far
+    from the left of its row a spine stands, in a row whose spines are not all as wide, as books
+    are not: there the plugin says where each one starts, as item.at. where and whereAgain are
+    expressions without the = that marks one.
 
     All but the symbol are drawn in a group turned a quarter clockwise and moved to the spine's
     place. In the group, x runs down the spine from its top and y across it from its right edge,
@@ -163,19 +168,23 @@ def spine(origin, back=False, shift=None):
     is (place - y, x)."""
     place = f'(index + {origin})'
     seat = f'(index + {shift})' if shift else 'index'
+    left = f"varied ? {where} : {seat} * step" if where else f'{seat} * step'
     # A spine that is no item turns to the next page of the row, or to the one before.
     turning = '(item.more == true || item.back == true)'
     lit = (f"(!{turning} && ((out && data.album.tab == tab && data.album.i == {place})"
            " || item.name == attr(who, 'media_album_name')))")
+    # A spine is as wide as the row's spines are, or, a book, as its own item says in a part of that.
+    wide = '(item.w ?? 1) * spineW'
     # Two bars of services at most, so that 200 spines keep within the 2000 operations of a drawing.
-    bar = '(spineW - 8) / min(len(item.sv ?? []), 2)'
+    bar = f'({wide} - 8) / min(len(item.sv ?? []), 2)'
     # A cassette is lower than a CD, as on a real shelf: it stands on the board and ends lower. A
-    # short screen lowers it a little, a tall one more. drop is how far its top is under the others.
-    drop = "(tab == 'playlists' ? box.h * (compact ? 0.1 : 0.24) : 0)"
+    # short screen lowers it a little, a tall one more. A book is as tall as its own item says, in a
+    # part of the shelf's height. drop is how far the top is under the tallest.
+    drop = "box.h * (tab == 'playlists' ? (compact ? 0.1 : 0.24) : tab == 'audiobooks' ? 1 - (item.hf ?? 1) : 0)"
     height = f'(box.h - {drop})'
-    body = {'x': e(drop), 'y': e('-spineW'), 'w': e(height), 'h': e('spineW'), 'r': 3}
+    body = {'x': e(drop), 'y': e(f'-{wide}'), 'w': e(height), 'h': e(wide), 'r': 3}
     return [
-        {'type': 'group', 'translate': e(f'[{seat} * step, 0]'), 'rotate': 90, 'ops': [
+        {'type': 'group', 'translate': e(f'[{left}, 0]'), 'rotate': 90, 'ops': [
             {**body, 'type': 'rect', 'fill': e(f'{turning} ? chip : item.bg')},
             # Light from the left, a shadow at the right edge: the spine looks round. A drawing's
             # gradient names where its colors stand, which a box's leaves out.
@@ -184,21 +193,23 @@ def spine(origin, back=False, shift=None):
             # pixels and clear from there: an operation more a spine would not fit 200 of them.
             # A list of values in a gradient is not worked out, so the stops are one expression.
             {**body, 'type': 'rect',
-             'fill': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 0, 'x2': 0, 'y2': e('-spineW'),
+             'fill': {'gradient': {'type': 'linear', 'x1': 0, 'y1': 0, 'x2': 0, 'y2': e(f'-{wide}'),
                                    'colors': ['rgba(0, 0, 0, .22)', 'rgba(255, 255, 255, .12)',
                                               'rgba(255, 255, 255, 0)', 'rgba(0, 0, 0, .30)'],
                                    'stops': [0, 0.33, 0.67, 1]}},
+             # A book's spine is matte: the light and the shadow of a CD's are faint on it.
+             'opacity': e("tab == 'audiobooks' ? 0.4 : 1"),
              'stroke': {'gradient': {'type': 'linear', 'x1': e(drop), 'y1': 0, 'x2': e('box.h'), 'y2': 0,
                                      'colors': e(f"{lit} ? ['{ACCENT}', '{ACCENT}', '{CLEAR}', '{CLEAR}']"
                                                  f" : ['{CLEAR}', '{CLEAR}', '{CLEAR}', '{CLEAR}']"),
                                      'stops': e(f'[0, 3 / {height}, 3 / {height}, 1]')}},
              'width': e(f'{lit} ? 4 : 2')},
             # The title starts under the genre. The artist ends above the services.
-            {'type': 'text', 'x': e(f'{drop} + spineW * 1.3'), 'y': e('-spineW / 2'),
+            {'type': 'text', 'x': e(f'{drop} + {wide} * 1.3'), 'y': e(f'-{wide} / 2'),
              'size': e('compact ? 11 : 14'), 'weight': 'semibold', 'align': 'start',
              'baseline': 'middle', 'fill': e(f'{turning} ? ink : item.fg'),
              'text': label('name', (50, 12.6, 6, 17), (62, 15.4, 8, 32), height)},
-            {'type': 'text', 'x': e('box.h - 16'), 'y': e('-spineW / 2'),
+            {'type': 'text', 'x': e('box.h - 16'), 'y': e(f'-{wide} / 2'),
              'size': e('compact ? 8 : 10'), 'align': 'end', 'baseline': 'middle',
              'fill': e(f'{turning} ? muted : item.fg'), 'opacity': 0.8,
              'text': label('sub', (50, 9.4, 8, 23), (62, 13.1, 10, 40), height)},
@@ -209,25 +220,26 @@ def spine(origin, back=False, shift=None):
              'h': e(f'{bar} - 1.5'), 'r': 1, 'fill': e('item.sv[1]'), 'visible': e('len(item.sv ?? []) > 1')},
             # The whole spine opens the item and says how tall the shelf is. A spine that turns asks
             # for the next page of its row, or for the one before.
-            {'type': 'hit', 'x': e(drop), 'y': e('-spineW'), 'w': e(height), 'h': e('spineW'),
+            {'type': 'hit', 'x': e(drop), 'y': e(f'-{wide}'), 'w': e(height), 'h': e(wide),
              'tap': link('open') if back else
                     link('open', e(f"{turning} ? (item.more == true ? tab + '/more' : tab + '/back')"
                                    f" : tab + '/' + {place} + '/' + floor(box.h)"))},
         ]},
         # The genre, or the way the spine turns.
-        {'type': 'icon', 'cx': e(f'{seat} * step + spineW / 2'), 'cy': e(f'{drop} + spineW * 0.62'),
-         'size': e('spineW * 0.5'), 'icon': e('item.gi'), 'fill': e(f"{turning} ? '{ACCENT}' : item.fg"),
+        {'type': 'icon', 'cx': e(f'{left} + {wide} / 2'), 'cy': e(f'{drop} + {wide} * 0.62'),
+         'size': e(f'{wide} * 0.5'), 'icon': e('item.gi'), 'fill': e(f"{turning} ? '{ACCENT}' : item.fg"),
          'opacity': 0.85, 'visible': e('item.gi != ""')},
     ]
 
 
-def drawing(items, origin, width, back=False, again=None, **extra):
+def drawing(items, origin, width, back=False, again=None, where=None, whereAgain=None, **extra):
     """A drawing as wide as its row of spines, which repeats one spine over the items. again is a
     second repeat over other items, as (items, origin, shift): it stands to the right of the first,
-    where shift says."""
-    ops = [{'type': 'repeat', 'items': items, 'ops': spine(origin, back)}]
+    where shift says, as an expression. where and whereAgain say where a spine of each stands, in a
+    row whose spines are not all as wide, as books are not."""
+    ops = [{'type': 'repeat', 'items': items, 'ops': spine(origin, back, where=where)}]
     if again:
-        ops.append({'type': 'repeat', 'items': again[0], 'ops': spine(again[1], shift=again[2])})
+        ops.append({'type': 'repeat', 'items': again[0], 'ops': spine(again[1], shift=again[2], where=whereAgain or where)})
     return {'type': 'vector', 'width': width, **extra, 'ops': ops}
 
 
@@ -235,10 +247,12 @@ def shelf():
     """The shelf over the whole width: one drawing of the whole row, from the letter that is on, in a
     scroll that stands under the item that is out. On the last page of the row, the first spines
     stand again after the last, so that the shelf goes on where it ends."""
+    # In a row of books no two spines are as wide, so the plugin says where each one starts.
     return {
         'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE,
-        'children': [drawing(e('list'), 'start', e('max(0, (len(list) + len(again)) * step - 3)'),
-                             again=(e('again'), 'start', 'len(list)'))],
+        'children': [drawing(e('list'), 'start', e('rowW'), again=(e('again'), 'start', 'len(list)'),
+                             where='item.at * spineW',
+                             whereAgain='(tail + spineW * 0.1 + item.at * spineW)')],
     }
 
 
@@ -250,29 +264,27 @@ def opened():
     spine, the ones from the start of the row up to the item follow."""
     # Every spine of the page after the item: a repeat of a drawing takes 200, and a drawing has
     # 2000 operations, nine to a spine. On the last page the row goes round: the spines from the
-    # start of the row up to the item follow, in a second repeat.
-    after = drawing(e('after'), 'ai + 1', e('max(0, (len(after) + len(before)) * step - 3)'),
-                    again=(e('before'), 'start', 'len(after)'))
-
-    def rest(share, when):
-        # A flex share is a number, not an expression, so the cassette and the cover have a stack
-        # each. The scroll fills its stack, as the shelf fills the view.
-        return {'type': 'stack', 'flex': share, 'visible': when, 'children': [
-            {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [after]}]}
+    # start of the row up to the item follow, in a second repeat. In a row of books the plugin says
+    # where each spine starts, counted here from the first one after the item.
+    after = drawing(e('after'), 'ai + 1', e('restW'), again=(e('before'), 'start', 'len(after)'),
+                    where='(item.at - after[0].at) * spineW',
+                    whereAgain='(afterTail + spineW * 0.1 + (item.at - before[0].at) * spineW)')
 
     return {'type': 'stack', 'position': EVERYWHERE, 'visible': e('out'), 'children': [
         # The shelf stays under it, where it was scrolled to.
         {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
-            # The spine of the item that is out, beside its cover or its cassette.
-            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('spineW'), back=True),
+            # The spine of the item that is out, beside its cover or its cassette, as wide as that spine is.
+            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('(data.album.w ?? 1) * spineW'), back=True),
             {**card(), 'visible': e('!cassette')},
             {**cassette(), 'visible': e('cassette')},
             details(),
-            # The spines after the tracks: beside a cover they take 4 to the 3 of the tracks; beside
-            # a cassette, which is wide, 2 to the 3.
-            rest(4, e('!cassette')),
-            rest(2, e('cassette')),
+            # The spines after the tracks take 4 to the 3 of the tracks beside a cover, and 2 to the 3
+            # beside a cassette, which is wide. Their scroll has 2; a spacer that shows beside a cover
+            # has the other 2. A flex share is a number, not an expression.
+            {'type': 'spacer', 'flex': 2, 'visible': e('!cassette')},
+            {'type': 'stack', 'flex': 2, 'children': [
+                {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [after]}]},
         ]},
     ]}
 
@@ -524,7 +536,7 @@ def card():
     band in the item's colors that says where it comes from and holds the controls. The item is
     unfolds from the width of the spine it came out of. A tap on the cover plays the item from the
     start. Without artwork there is the first letter in the item's colors."""
-    return {'type': 'box', 'width': e('opening ? spineW : coverW'), 'animate': 450,
+    return {'type': 'box', 'width': e('opening ? (data.album.w ?? 1) * spineW : coverW'), 'animate': 450,
             'fill': e("data.album.bg ?? '#2A2019'"),
             'child': {'type': 'column', 'align': 'stretch', 'children': [
                 {'type': 'stack', 'flex': 1, 'align': 'center', 'tap': link('play'), 'children': [
@@ -804,8 +816,11 @@ def build():
             'whoName': e("chrome && len(name(who)) > 14 ? slice(name(who), 0, 13) + '\u2026' : name(who)"),
             'debug': e('config.debug == true || data.library.debug == true'),
             'bar': e('compact ? 44 : 60'),
-            'spineW': e("compact ? ((data.library.tab ?? 'albums') == 'playlists' ? 34 : 26)"
-                        " : ((data.library.tab ?? 'albums') == 'playlists' ? 44 : 36)"),
+            # Cassettes are a little wider than CDs, and books a little wider still.
+            'spineW': e("compact ? ((data.library.tab ?? 'albums') == 'playlists' ? 34"
+                        " : (data.library.tab ?? 'albums') == 'audiobooks' ? 30 : 26)"
+                        " : ((data.library.tab ?? 'albums') == 'playlists' ? 44"
+                        " : (data.library.tab ?? 'albums') == 'audiobooks' ? 42 : 36)"),
             # From one spine to the next, with the gap between them.
             'step': e('spineW + 3'),
             'pad': e('compact ? 10 : 16'),
@@ -834,7 +849,8 @@ def build():
             'letters': e(f"data.library.letters ?? '{ALPHABET}'"),
             # The row on the shelf, and where it starts because of the letter that is on.
             'whole': e("tab == 'playlists' ? (data.library.playlists ?? [])"
-                       " : (tab == 'radios' ? (data.library.radios ?? []) : (data.library.albums ?? []))"),
+                       " : (tab == 'radios' ? (data.library.radios ?? [])"
+                       " : (tab == 'audiobooks' ? (data.library.audiobooks ?? []) : (data.library.albums ?? [])))"),
             'start': e('data.library.start ?? 0'),
             'window': e('data.library.window ?? 1'),
             'list': e('slice(whole, start, window == 0 ? start + 4 : len(whole))'),
@@ -848,12 +864,22 @@ def build():
             'again': e('window != 0 && !turns'
                        ' ? slice(whole, start, start + max(0, min(30, room - len(list),'
                        ' count(whole, x => !(x.more == true || x.back == true))))) : []'),
+            # Books are not all as wide or as tall. The plugin says of each how wide and how tall it
+            # is, in parts of a standard spine and of the shelf's height, and where it starts in its
+            # row, in standard spines, a tenth of one between two. tail is where the last spine of a
+            # row ends, from where its first begins.
+            'varied': e("tab == 'audiobooks'"),
+            'tail': e('len(list) > 0 ? (list[len(list) - 1].at + list[len(list) - 1].w) * spineW : 0'),
+            'againTail': e('len(again) > 0 ? (again[len(again) - 1].at + again[len(again) - 1].w) * spineW : 0'),
+            'rowW': e('varied ? tail + (len(again) > 0 ? spineW * 0.1 + againTail : 0)'
+                      ' : max(0, (len(list) + len(again)) * step - 3)'),
             'ready': e('data.library != null && data.library.error == null && len(whole) > 0'),
             'notice': e("data.library == null || data.library.loading ? 'Loading your music from Music Assistant...'"
                         " : (data.library.error != null ? data.library.error"
                         " : (tab == 'playlists' ? 'No playlists in your Music Assistant library yet.'"
                         " : (tab == 'radios' ? 'No radio stations in your Music Assistant library yet.'"
-                        " : 'No albums in your Music Assistant library yet.')))"),
+                        " : (tab == 'audiobooks' ? 'No audiobooks in your Music Assistant library yet.'"
+                        " : 'No albums in your Music Assistant library yet.'))))"),
             # The item that is out: its place in the row, and how far its cover has unfolded.
             'out': e('data.album != null'),
             'ai': e('data.album != null && data.album.i != null ? data.album.i : 0'),
@@ -861,6 +887,10 @@ def build():
             # the row up to it: the row at its right goes round once.
             'after': e('slice(whole, ai + 1, ai + 200)'),
             'before': e('!turns ? slice(whole, start, min(ai, start + max(0, room - len(after)))) : []'),
+            'afterTail': e('len(after) > 0 ? (after[len(after) - 1].at - after[0].at + after[len(after) - 1].w) * spineW : 0'),
+            'beforeTail': e('len(before) > 0 ? (before[len(before) - 1].at - before[0].at + before[len(before) - 1].w) * spineW : 0'),
+            'restW': e('varied ? afterTail + (len(before) > 0 ? spineW * 0.1 + beforeTail : 0)'
+                       ' : max(0, (len(after) + len(before)) * step - 3)'),
             'opening': e('data.album != null && data.album.opening == true'),
             # The item that is out is as tall as the shelf. The spine said how tall that is when it
             # was tapped; without that, and on a screen taller than it is wide enough for, a guess.
@@ -876,7 +906,9 @@ def build():
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
             'bandH': e('clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
-            'coverW': e('round((tall - bandH) * 1.116)'),
+            # An audiobook is a book: its cover is higher than wide, three to four, as a book's is.
+            'book': e("out && data.album.tab == 'audiobooks'"),
+            'coverW': e('round((tall - bandH) * (book ? 0.75 : 1.116))'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),
