@@ -100,9 +100,10 @@ instead:
   not evaluated, so its stops that depend on the drawing are one expression.
 - A stroke takes a gradient too. So the accent over the head of a spine is the stroke of the spine
   itself, transparent but for its first few pixels.
-- A `flex` share is a number, not an expression. So the item that is out has a stack for the
-  spines after its cover, with a share of 4 to the 3 of the tracks, and one for those after its
-  cassette, which is wider, with a share of 2. Only one of them shows.
+- A `flex` share is a number, not an expression. So the row of the spines after the tracks has the
+  same share as the tracks, beside a cover and beside a cassette. Wider beside a cover, as it was,
+  took a second scroll for the cassette, and that does not fit in the 64 KB of a card's template
+  with the audiobooks.
 - Only a box takes a width of its own. A column with a width is as wide as its content, whatever the
   space. So the cassette's column stands in a box.
 - A drawing cannot show a picture from the network. So the cover in a cassette's label is a box over

@@ -279,11 +279,10 @@ def opened():
             {**card(), 'visible': e('!cassette')},
             {**cassette(), 'visible': e('cassette')},
             details(),
-            # The spines after the tracks take 4 to the 3 of the tracks beside a cover, and 2 to the 3
-            # beside a cassette, which is wide. Their scroll has 2; a spacer that shows beside a cover
-            # has the other 2. A flex share is a number, not an expression.
-            {'type': 'spacer', 'flex': 2, 'visible': e('!cassette')},
-            {'type': 'stack', 'flex': 2, 'children': [
+            # The spines after the tracks take as wide as the tracks do. The scroll stands here once:
+            # the template may be 64 KB, and a second scroll, wider beside a cover than beside a
+            # cassette, as it was, does not fit in that with the audiobooks.
+            {'type': 'stack', 'flex': 3, 'children': [
                 {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [after]}]},
         ]},
     ]}
