@@ -3,12 +3,12 @@
   "apiVersion": 1,
   "id": "music-shelf",
   "name": "Music Shelf",
-  "version": "0.5.8",
+  "version": "0.6.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.29",
   "entryClass": "io.github.fluidman.musicshelf.MusicShelfPlugin",
   "icon": "icon.png",
-  "description": "The albums, playlists and radio stations of your Music Assistant library as spines on a shelf that fills the screen. Scroll the shelf sideways, or tap a letter to jump. Tap a spine and the item comes out: its cover, its tracks and the playback controls. The library loads live from Music Assistant through the connection the kiosk already has.",
+  "description": "The albums, playlists, audiobooks and radio stations of your Music Assistant library as spines on a shelf that fills the screen. Scroll the shelf sideways, or tap a letter to jump. Tap a spine and the item comes out: its cover, its tracks and the playback controls. An audiobook goes on where it was left. The library loads live from Music Assistant through the connection the kiosk already has.",
   "author": "Marcell Onay",
   "license": "Apache-2.0",
   "capabilities": [
@@ -57,7 +57,7 @@
       ],
       "default": "Artist",
       "group": "Shelf",
-      "description": "How the albums stand on the shelf. Playlists and radio stations always stand by name."
+      "description": "How the albums stand on the shelf. Playlists and radio stations always stand by name, audiobooks by author."
     },
     {
       "key": "look",
