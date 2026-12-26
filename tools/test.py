@@ -56,14 +56,48 @@ else:
         if not view.get('template'):
             raise SystemExit(f'The plugin has no code, so its view {view["key"]} needs a template')
 
+def closed(template):
+    """Every expression of a template has as many closing brackets as opening ones, outside its
+    strings. The engine of Kiosk Satellite drops an expression that is not whole, without a word on
+    the kiosk, so the value stays empty. What it makes of a whole one is checked by tools/ms_check.dart."""
+    def expressions(node):
+        if isinstance(node, dict):
+            for value in node.values():
+                yield from expressions(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from expressions(value)
+        elif isinstance(node, str) and node.startswith('='):
+            yield node[1:]
+    for expression in expressions(template):
+        depth, quote, at = [], '', 0
+        while at < len(expression):
+            mark = expression[at]
+            if quote:
+                if mark == '\\':
+                    at += 1
+                elif mark == quote:
+                    quote = ''
+            elif mark in '\'"':
+                quote = mark
+            elif mark in '([':
+                depth.append(mark)
+            elif mark in ')]':
+                if not depth or '(['.index(depth.pop()) != ')]'.index(mark):
+                    break
+            at += 1
+        if quote or depth or at < len(expression):
+            raise SystemExit(f'An expression of the template is not whole: ={expression[:120]}')
+
+
 for view in manifest.get('views', []):
     template = ROOT / 'assets' / view.get('template', '')
     if not template.is_file():
         raise SystemExit(f'Missing view template: {view.get("template")}')
-    json.loads(template.read_text(encoding='utf-8'))
+    closed(json.loads(template.read_text(encoding='utf-8')))
     if template.stat().st_size > 128 * 1024:
         raise SystemExit(f'{view["template"]} is larger than 128 KB')
-print('The view templates are valid JSON')
+print('The view templates are valid JSON, and their expressions are whole')
 view_template = ROOT / 'assets' / manifest['views'][0]['template']
 if view_template.read_text(encoding='utf-8') != stage.text():
     raise SystemExit(f'{view_template.relative_to(ROOT)} is not what tools/stage.py writes: run python tools/stage.py')
