@@ -539,6 +539,10 @@ public final class PlayHarness {
         pause(400);
         check(album() != null && !album().containsKey("opening") && Long.valueOf(272).equals(album().get("h")),
               "Album 5 is out and its cover unfolds: " + album());
+        // An album plays at once when it comes out, as a cassette does: the whole album from its start.
+        check(host.services.contains("play_media {media_content_id=library://album/5, media_content_type=music}"),
+              "an album that comes out plays at once, got " + host.services);
+        check(Boolean.TRUE.equals(album().get("plays")), "and the view is told that it plays: " + album().get("plays"));
         List<Object> tracks = (List<Object>) album().get("tracks");
         check(Boolean.FALSE.equals(album().get("loading")) && tracks.size() == 100 && inside(tracks).size() == 99,
               "of 600 tracks the first page shows 99 and the line that turns forward: " + tracks.size());
@@ -825,20 +829,27 @@ public final class PlayHarness {
         host.services.clear();
         plugin.execute("close", map());
 
-        // An item nobody plays goes back by itself. One that plays stays out.
+        // An item nobody plays goes back by itself: a radio station, which plays only when one of its
+        // tracks is tapped. An album plays as soon as it comes out, and one that plays stays out.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 1));
-        ask("open", "albums");
+        ask("open", "radios");
         pause(600);
         host.entity = map("state", "idle", "attributes", map());
-        ask("open", "albums", String.valueOf(place(row("albums"), "Album 3")));
+        host.services.clear();
+        ask("open", "radios", String.valueOf(place(row("radios"), "Radio 2")));
         pause(300);
-        check(host.cards.containsKey("album") && "Album 3".equals(album().get("name")), "Album 3 is out of the album row");
+        check(host.cards.containsKey("album") && "Radio 2".equals(album().get("name")), "Radio 2 is out of the radio row");
+        check(host.services.isEmpty(), "a radio station that comes out does not play, got " + host.services);
         pause(1500);
         check(!host.cards.containsKey("album"), "and goes back after a second without a touch");
         host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_album_name", "Album 4"));
+        ask("open", "albums");
+        pause(600);
+        host.services.clear();
         ask("open", "albums", String.valueOf(place(row("albums"), "Album 4")));
         pause(1500);
         check(host.cards.containsKey("album"), "the album that plays stays out");
+        check(host.services.isEmpty(), "an album that plays already is left alone, got " + host.services);
         host.entity = map("state", "idle", "attributes", map());
         pause(1500);
         check(host.cards.containsKey("album"), "and stays out after the player stopped it");
@@ -955,8 +966,8 @@ public final class PlayHarness {
               "a cassette whose track plays under another id is left alone: " + host.services);
         plugin.execute("close", map());
 
-        // Where the player cannot be read, an item nobody plays stays out until it can, and stop stops
-        // nothing. An item that was started from here is stopped anyway: that is what was asked for.
+        // Where the player cannot be read, an item that comes out is started all the same, and stop
+        // stops it: that is what was asked for.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 1, "look", "Light", "server", ""));
         host.entity = map("state", "idle", "attributes", map());
         ask("open", "albums");
@@ -965,11 +976,12 @@ public final class PlayHarness {
         host.noEntity = true;
         ask("open", "albums", String.valueOf(place(row("albums"), "Album 3")));
         pause(1600);
-        check(host.cards.containsKey("album"), "an item nobody plays stays out while the player cannot be read");
+        check(host.cards.containsKey("album") && host.services.contains("play_media {media_content_id=library://album/3, media_content_type=music}"),
+              "an album that comes out is started where the player cannot be read, and stays out: " + host.services);
         plugin.execute("stop", map());
         pause(300);
-        check(!host.cards.containsKey("album") && !host.services.contains("media_stop {}"),
-              "stop puts it back and stops nothing, as nobody was heard playing it: " + host.services);
+        check(!host.cards.containsKey("album") && host.services.contains("media_stop {}"),
+              "stop puts it back and stops it, though the player cannot be read: " + host.services);
         host.noEntity = false;
         pause(1100);
         ask("open", "playlists");

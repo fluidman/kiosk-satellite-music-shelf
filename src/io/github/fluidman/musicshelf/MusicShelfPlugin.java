@@ -1187,17 +1187,21 @@ public final class MusicShelfPlugin implements KioskPlugin {
         final int ticket = opened;
         revealing = timer.schedule(() -> unfolded(ticket, 0), REVEAL_MS, TimeUnit.MILLISECONDS);
         readTracks(out, ticket);
-        if ("playlists".equals(row)) cassette(out, ticket);
+        // A radio station is only shown: it plays when one of its tracks is tapped.
+        if (!"radios".equals(row)) cassette(out, ticket);
     }
 
     /**
-     * A playlist that comes out is a cassette, and it plays at once: once the player and its tracks
-     * are read, as the track that plays tells whether it plays already. While it is out the player is
-     * read now and then, so that the tape stands where the playlist is.
+     * An item that comes out plays at once, a cassette as an album: once the player and its tracks
+     * are read, as the track that plays tells whether it plays already. While a cassette is out the
+     * player is read now and then, so that the tape stands where the playlist is.
      */
     private void cassette(Map<String, Object> out, int ticket) {
         if (tapeRead != null) tapeRead.cancel(false);
-        tapeRead = timer.scheduleAtFixedRate(this::wind, TAPE_MS, TAPE_MS, TimeUnit.MILLISECONDS);
+        tapeRead = null;
+        if ("playlists".equals(out.get("tab"))) {
+            tapeRead = timer.scheduleAtFixedRate(this::wind, TAPE_MS, TAPE_MS, TimeUnit.MILLISECONDS);
+        }
         began = false;
         playerIn = false;
         tracksIn = false;
@@ -1218,8 +1222,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     }
 
     /**
-     * The cassette plays: the playlist is started, or gone on with where it was paused. While the
-     * player plays it already, nothing happens.
+     * The item plays: it is started, or gone on with where it was paused. While the player plays it
+     * already, nothing happens.
      */
     private synchronized void started(boolean ok, Object data, Map<String, Object> out, int ticket) {
         if (host == null || album != out || ticket != opened) return;
@@ -1230,11 +1234,11 @@ public final class MusicShelfPlugin implements KioskPlugin {
             played = true;
             sayPlays(true);
             readQueueSoon();
-            wind();
+            if (tapeRead != null) wind();
             return;
         }
         playAlbum();
-        // The playlist was asked for. The next reading of the player says whether it plays.
+        // The item was asked for. The next reading of the player says whether it plays.
         sayPlays(true);
     }
 

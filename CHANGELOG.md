@@ -4,6 +4,17 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.8] - 2026-12-26
+
+### Changed
+
+- An album plays as soon as you pull it out, as a playlist does. It starts the album when the
+  player plays something else or nothing, goes on where the album was paused, and starts nothing
+  while the album plays already. A radio station is only shown, as before.
+- Cassettes stand lower than CDs, as on a real shelf. On a short screen, as on an Echo Show 5, a
+  cassette ends a tenth of the shelf's height under a CD, on a tall one about a quarter.
+- The GIFs and the screenshots show both.
+
 ## [0.5.7] - 2026-12-26
 
 ### Added
