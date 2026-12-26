@@ -77,6 +77,9 @@ instead:
 
 - Expressions in `position` have no effect. A block is placed with rows, columns and spacers
   instead.
+- An expression that is not whole is dropped without a word on the kiosk, and its value stays
+  empty. Only the log of the admin pages of Kiosk Satellite names it. So `tools/test.py` fails on an
+  expression whose brackets or quotes do not close.
 - `+` binds before `?:`, as in JavaScript: `a + b ? x : y` asks whether `a + b` is true. What is
   added to a link goes in parentheses.
 - A row, a column and a stack have no padding, and a list of values does not hold expressions. What
@@ -121,6 +124,13 @@ instead:
   The plugin publishes only what changed, and retries a step that Kiosk Satellite refused for that
   reason. Where a page and an item with many tracks take more than the host accepts together, the
   page stands shorter while the item is open, which does not show: the item covers the shelf.
+- Kiosk Satellite draws the whole view again for every change of a plugin's data. That takes about
+  a third of a second on an Echo Show 5 and about a second and a half on a Lenovo Smart Display 10,
+  where the reels of a cassette also turn at only a few frames a second while it plays. So the
+  plugin keeps to what changed, and nothing is published while a track plays. The bar and the time
+  of the track do not go on then: the Music Assistant integration of Home Assistant writes how far
+  the player has got only when the state of the player changes. A tape that moves with the track
+  waits for a view that is cheaper to draw.
 - A plugin cannot read the Music Assistant address the kiosk holds. The plugin reads it off the
   player's entity in Home Assistant instead, and asks for it only when that does not work.
 - Every command a plugin declares is listed under **Actions** on its page in the Plugin Manager, and

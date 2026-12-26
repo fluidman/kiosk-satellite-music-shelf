@@ -4,7 +4,7 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.7] - 2026-12-26
 
 ### Added
 
@@ -22,7 +22,10 @@ All notable changes to Music Shelf are documented here. The format follows
   for one from a service. Kiosk Satellite draws this from the release after 2026.12.36 on. Older
   ones draw both in the font of the theme.
 - The README shows the albums and the playlists in one animated preview, and each page of a view
-  opens with a GIF of its view. The screenshots in `docs/views/` show the new layout.
+  opens with a GIF of its view. The screenshots in `docs/views/` show the new layout. The GIFs and
+  the screenshots were taken on Kiosk Satellite 2026.12.37, with a shelf of 50 albums.
+- `python tools/test.py` fails on an expression of a template whose brackets or quotes do not
+  close. Kiosk Satellite drops such an expression without a word, and its value stays empty.
 
 ## [0.5.6] - 2026-12-25
 
