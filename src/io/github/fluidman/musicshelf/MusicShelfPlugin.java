@@ -45,8 +45,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         "music/audiobooks/library_items"
     };
     /**
-     * What asks for the tracks of an item. Music Assistant has no command for the chapters of an
-     * audiobook: they are the tracks of one of its versions, which readChapters finds.
+     * What asks for the tracks of an item. The chapters of an audiobook are not tracks of their own:
+     * they are places in the book, which come with the book itself, see readChapters.
      */
     private static final String[] TRACK_COMMANDS = {
         "music/albums/album_tracks", "music/playlists/playlist_tracks", "music/radios/radio_tracks",
@@ -269,11 +269,14 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** The ids the providers give the tracks of the item that is out, by the tracks' URIs as Music Assistant names them. */
     private final Map<String, Set<String>> trackIds = new HashMap<>();
     /**
-     * Where the chapters of the audiobook that is out come from: the command, and the item it is asked
-     * for, as a book's chapters are the tracks of one of its versions. The versions as they came.
+     * Where each chapter of the audiobook that is out begins and ends, in seconds, as the lines of the
+     * list say. The copy of the book on its provider, for where the book as the library keeps it
+     * names no chapters.
      */
-    private String chapterCommand, chapterId, chapterWhere;
-    private final List<Map<?, ?>> versions = new ArrayList<>();
+    private final List<Double> chapterStarts = new ArrayList<>();
+    /** Whether the audiobook that is out names its chapters. One that does not is one line in the list. */
+    private boolean namedChapters;
+    private Map<?, ?> bookCopy;
     /**
      * Where the tape of a playlist that is out stands: the seconds of its tracks before the one that
      * plays, in the order the player plays them.
@@ -1349,29 +1352,27 @@ public final class MusicShelfPlugin implements KioskPlugin {
         trackLengths.clear();
         trackIds.clear();
         trackPage = TRACK_PAGE;
-        chapterCommand = null;
-        chapterId = "";
-        chapterWhere = "";
-        versions.clear();
+        chapterStarts.clear();
+        bookCopy = null;
         readTracks(out, ticket, 0, true);
     }
 
     private void readTracks(Map<String, Object> out, int ticket, int offset, boolean first) {
-        if ("audiobooks".equals(out.get("tab")) && chapterCommand == null) {
-            readChapters(out, ticket, offset, first, 0);
+        if ("audiobooks".equals(out.get("tab"))) {
+            readChapters(out, ticket, 0);
             return;
         }
         int row = Arrays.asList(KINDS).indexOf(out.get("tab"));
-        String where = chapterCommand == null ? text(out.get("p")) : chapterWhere;
+        String where = text(out.get("p"));
         Map<String, Object> args = new LinkedHashMap<>();
-        args.put("item_id", chapterCommand == null ? text(out.get("id")) : chapterId);
+        args.put("item_id", text(out.get("id")));
         args.put("provider_instance_id_or_domain", where.isEmpty() ? "library" : where);
         // Albums and playlists are asked for by limit and offset. A radio station names its tracks whole.
         if (row != 2) {
             args.put("limit", Integer.valueOf(trackPage));
             if (offset > 0) args.put("offset", Integer.valueOf(offset));
         }
-        String command = chapterCommand == null ? TRACK_COMMANDS[row] : chapterCommand;
+        String command = TRACK_COMMANDS[row];
         try {
             host.maCall(command, args, (ok, data, error) -> tracks(ok, data, error, ticket, offset, first));
         } catch (RuntimeException failed) {
@@ -1380,63 +1381,49 @@ public final class MusicShelfPlugin implements KioskPlugin {
     }
 
     /**
-     * The chapters of the audiobook that is out. Music Assistant has no command for them: a book is
-     * one item with tracks on a server, or it has a version on each service it is on, and the
-     * chapters of a version are its tracks. The book is asked for its tracks first, then each of its
-     * versions, until one names any. Which it was is kept for the pages that follow.
+     * The chapters of the audiobook that is out. A book is one item to Music Assistant, and its
+     * chapters are places in it, each with a name, a start and an end, which the book carries itself.
+     * The book is asked for as the library keeps it first, and, where that one names no chapters, as
+     * its provider has it.
      */
-    private void readChapters(Map<String, Object> out, int ticket, int offset, boolean first, int way) {
+    private void readChapters(Map<String, Object> out, int ticket, int way) {
         if (host == null || album != out || ticket != opened) return;
+        Map<String, Object> args = new LinkedHashMap<>();
         if (way == 0) {
-            askChapters(out, TRACK_COMMANDS[0], text(out.get("id")), text(out.get("p")), ticket, offset, first, way);
-        } else if (way == 1) {
-            Map<String, Object> args = new LinkedHashMap<>();
             args.put("item_id", text(out.get("id")));
-            args.put("provider_instance_id_or_domain", text(out.get("p")).isEmpty() ? "library" : text(out.get("p")));
-            askMusic("music/audiobooks/audiobook_versions", args, (ok, data, error) -> {
-                if (album != out || ticket != opened) return;
-                versions.clear();
-                for (Object version : list(ok ? data : null, "items")) {
-                    if (version instanceof Map) versions.add((Map<?, ?>) version);
-                }
-                readChapters(out, ticket, offset, first, 2);
-            });
-        } else if (way - 2 < versions.size()) {
-            Map<?, ?> version = versions.get(way - 2);
-            String provider = text(version.get("provider"));
-            // A version names its provider, or its address does, before the ://.
-            if (provider.isEmpty()) provider = text(version.get("uri")).split("://", 2)[0];
-            askChapters(out, TRACK_COMMANDS[0], text(version.get("item_id")), provider, ticket, offset, first, way);
+            String where = text(out.get("p"));
+            args.put("provider_instance_id_or_domain", where.isEmpty() ? "library" : where);
+        } else if (way == 1 && bookCopy != null) {
+            args.put("item_id", text(bookCopy.get("item_id")));
+            args.put("provider_instance_id_or_domain", text(bookCopy.get("provider_instance")));
         } else {
-            tracks(false, null, "the audiobook names no chapters", ticket, offset, first);
+            tracks(false, null, "the audiobook names no chapters", ticket, 0, true);
+            return;
         }
+        askMusic("music/audiobooks/get_audiobook", args, (ok, data, error) -> {
+            if (album != out || ticket != opened) return;
+            if (ok && data instanceof Map && chapters((Map<?, ?>) data).isEmpty() && way == 0
+                && list(data, "provider_mappings") instanceof List) {
+                for (Object mapping : list(data, "provider_mappings")) {
+                    if (mapping instanceof Map) {
+                        bookCopy = (Map<?, ?>) mapping;
+                        break;
+                    }
+                }
+                if (bookCopy != null) {
+                    readChapters(out, ticket, 1);
+                    return;
+                }
+            }
+            tracks(ok, data, error, ticket, 0, true);
+        });
     }
 
-    /** Asks one item for the chapters of the audiobook that is out, a page at a time. Without any, the next way is tried. */
-    private void askChapters(Map<String, Object> out, String command, String id, String provider, int ticket,
-                             int offset, boolean first, int way) {
-        Map<String, Object> args = new LinkedHashMap<>();
-        args.put("item_id", id);
-        args.put("provider_instance_id_or_domain", provider.isEmpty() ? "library" : provider);
-        args.put("limit", Integer.valueOf(trackPage));
-        if (offset > 0) args.put("offset", Integer.valueOf(offset));
-        askMusic(command, args, (ok, data, error) -> {
-            if (album != out || ticket != opened) return;
-            if (!ok && error != null && error.startsWith("too_large") && trackPage > TRACK_PAGE / 10) {
-                // The page is more than Kiosk Satellite takes: it is asked for again, in half as many.
-                trackPage /= 2;
-                readTracks(out, ticket, offset, first);
-                return;
-            }
-            if (!ok || list(data, "tracks").isEmpty()) {
-                readChapters(out, ticket, offset, first, way + 1);
-                return;
-            }
-            chapterCommand = command;
-            chapterId = id;
-            chapterWhere = provider;
-            tracks(ok, data, error, ticket, offset, first);
-        });
+    /** The chapters a book carries, as Music Assistant tells it, in its metadata. None where the book did not come. */
+    private static List<?> chapters(Map<?, ?> book) {
+        Object metadata = book == null ? null : book.get("metadata");
+        return metadata instanceof Map && ((Map<?, ?>) metadata).get("chapters") instanceof List
+            ? (List<?>) ((Map<?, ?>) metadata).get("chapters") : Collections.<Object>emptyList();
     }
 
     /** Asks Music Assistant, and takes a refusal to send as an answer that did not come. */
@@ -1450,6 +1437,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
 
     private synchronized void tracks(boolean ok, Object data, String error, int ticket, int offset, boolean first) {
         if (host == null || album == null || ticket != opened) return;
+        // A book that did not come is one line, itself. That is no trouble.
+        if (!ok && first && "audiobooks".equals(album.get("tab"))) ok = true;
         if (!ok) {
             if (error != null && error.startsWith("too_large") && trackPage > TRACK_PAGE / 10) {
                 // Kiosk Satellite takes 512 KB for an answer. Tracks that say much, as a service's do, are
@@ -1472,7 +1461,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         List<?> sent = list(data, "tracks");
         if (first) allTracks.clear();
-        for (Object entry : sent) {
+        boolean book = "audiobooks".equals(album.get("tab"));
+        if (book) chapterLines(ok && data instanceof Map ? (Map<?, ?>) data : null);
+        else for (Object entry : sent) {
             if (!(entry instanceof Map) || allTracks.size() >= MAX_ALL_TRACKS) continue;
             Map<?, ?> track = (Map<?, ?>) entry;
             String title = text(track.get("name"));
@@ -1507,12 +1498,18 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         StringBuilder meta = new StringBuilder();
         if (album.get("year") instanceof Number) meta.append(((Number) album.get("year")).intValue()).append(" \u00b7 ");
-        // The tracks of an audiobook are its chapters, and who reads it stands after their length.
-        boolean book = "audiobooks".equals(album.get("tab"));
-        meta.append(allTracks.size()).append(allTracks.size() == 1 ? (book ? " chapter" : " track")
-            : (book ? " chapters" : " tracks"));
-        if (trackSeconds > 0) meta.append(" \u00b7 ").append(Math.round(trackSeconds / 60.0)).append(" min");
-        if (book && !text(album.get("nar")).isEmpty()) meta.append(" \u00b7 ").append(text(album.get("nar")));
+        // Who reads an audiobook stands after how long its chapters take. A book that names no
+        // chapters is one line, itself, and no number of them is said.
+        if (!book || namedChapters) {
+            meta.append(allTracks.size()).append(allTracks.size() == 1 ? (book ? " chapter" : " track")
+                : (book ? " chapters" : " tracks"));
+        }
+        if (trackSeconds > 0) {
+            meta.append(meta.length() == 0 ? "" : " \u00b7 ").append(Math.round(trackSeconds / 60.0)).append(" min");
+        }
+        if (book && !text(album.get("nar")).isEmpty()) {
+            meta.append(meta.length() == 0 ? "" : " \u00b7 ").append(text(album.get("nar")));
+        }
         album.put("meta", meta.toString());
         // How long the tape of a playlist is, for the cassette it is shown as.
         if ("playlists".equals(album.get("tab"))) album.put("length", Long.valueOf(trackSeconds));
@@ -1538,6 +1535,46 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         // A full page says that more may come.
         if (sent.size() >= trackPage && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
+    }
+
+    /**
+     * The lines of the list for the audiobook that is out: one for each chapter, with where the
+     * chapter begins and ends in the book, in seconds. A book that names no chapters, or that did not
+     * come, is one line: itself. Which services the book is on, and its best copy, are named by its
+     * copies there, as an album's are by its tracks.
+     */
+    private void chapterLines(Map<?, ?> book) {
+        chapterStarts.clear();
+        List<?> found = chapters(book);
+        namedChapters = !found.isEmpty();
+        for (Object entry : found) {
+            if (!(entry instanceof Map)) continue;
+            double start = real(((Map<?, ?>) entry).get("start")), end = real(((Map<?, ?>) entry).get("end"));
+            if (end < start) end = start;
+            long length = Math.round(end - start);
+            String title = text(((Map<?, ?>) entry).get("name"));
+            Map<String, Object> line = new LinkedHashMap<>();
+            line.put("n", Integer.valueOf(allTracks.size() + 1));
+            line.put("title", clip(title.isEmpty() ? "Chapter " + (allTracks.size() + 1) : title, 120));
+            line.put("dur", clock(length));
+            line.put("at", Double.valueOf(start));
+            line.put("end", Double.valueOf(end));
+            allTracks.add(line);
+            chapterStarts.add(Double.valueOf(start));
+            trackSeconds += length;
+        }
+        if (allTracks.isEmpty()) {
+            long length = whole(book == null ? null : book.get("duration"));
+            Map<String, Object> line = new LinkedHashMap<>();
+            line.put("n", Integer.valueOf(1));
+            line.put("title", text(album.get("name")));
+            line.put("dur", clock(length));
+            allTracks.add(line);
+            trackSeconds += length;
+        }
+        for (Object mapping : list(book, "provider_mappings")) {
+            if (mapping instanceof Map && trackMappings.size() < TRACK_PAGE) trackMappings.add(mapping);
+        }
     }
 
     /**
@@ -1627,10 +1664,17 @@ public final class MusicShelfPlugin implements KioskPlugin {
         listing = timer.schedule(() -> shortPage(ticket, tries + 1), RETRY_MS, TimeUnit.MILLISECONDS);
     }
 
-    /** ks://plugin/music-shelf/track/&lt;number&gt;: the item that is out plays from that track. */
+    /**
+     * ks://plugin/music-shelf/track/&lt;number&gt;: the item that is out plays from that track. An
+     * audiobook plays from the place its chapter begins.
+     */
     private void playTrack(List<String> args) {
         if (album == null || player.isEmpty() || args.isEmpty()) return;
         armClose();
+        if ("audiobooks".equals(album.get("tab"))) {
+            playChapter((int) whole(args.get(0)) - 1);
+            return;
+        }
         String trackUri = trackUri(args.get(0));
         if (trackUri.isEmpty()) {
             playAlbum();
@@ -1641,6 +1685,35 @@ public final class MusicShelfPlugin implements KioskPlugin {
         final String media = text(album.get("uri"));
         played = true;
         readEntity((ok, data, error) -> queue(ok ? queueOf(data) : "", media, trackUri, "replace"));
+    }
+
+    /**
+     * The audiobook that is out plays from the place chapter n begins, counting from 0. While the book
+     * plays already, the player only goes there. Else the book starts there, on the queue the player's
+     * entity names, for only Music Assistant starts a book at a place.
+     */
+    private void playChapter(int n) {
+        if (n < 0 || n >= chapterStarts.size()) {
+            playAlbum();
+            return;
+        }
+        final double at = chapterStarts.get(n);
+        played = true;
+        readEntity((ok, data, error) -> {
+            String state = ok ? stateOf(data) : "";
+            if (ok && playsThis(data) && ("playing".equals(state) || "paused".equals(state))) {
+                if ("paused".equals(state)) call("media_play", Collections.<String, Object>emptyMap());
+                seekTo(at);
+                return;
+            }
+            String queue = ok ? queueOf(data) : "";
+            if (queue.isEmpty() || host == null) playThroughHomeAssistant();
+            else playBook(queue, at);
+        });
+    }
+
+    private void seekTo(double at) {
+        call("media_seek", Collections.singletonMap("seek_position", (Object) Double.valueOf(Math.floor(at))));
     }
 
     /** press/hold/&lt;number&gt;: the template asks whether to play it next or at the end. */
@@ -1707,7 +1780,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             readEntity((ok, data, error) -> {
                 String queue = ok ? queueOf(data) : "";
                 if (queue.isEmpty() || host == null) playThroughHomeAssistant();
-                else playBook(queue, fromStart);
+                else playBook(queue, fromStart ? 0.0 : -1.0);
             });
             return;
         }
@@ -1723,13 +1796,16 @@ public final class MusicShelfPlugin implements KioskPlugin {
         readQueueSoon();
     }
 
-    /** The audiobook that is out on the queue of the player: where it was left, or from its first chapter. */
-    private void playBook(String queue, boolean fromStart) {
+    /**
+     * The audiobook that is out on the queue of the player: where it was left, or at a place in it, in
+     * seconds. Its first chapter begins at 0.
+     */
+    private void playBook(String queue, double at) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("queue_id", queue);
         args.put("media", text(album.get("uri")));
         args.put("option", "replace");
-        if (fromStart) args.put("start_position", Integer.valueOf(0));
+        if (at >= 0) args.put("start_position", Double.valueOf(Math.floor(at)));
         askMusic("player_queues/play_media", args, (ok, data, error) -> {
             if (!ok) playThroughHomeAssistant();
             else failed(ok, error, "play_media");
@@ -1763,9 +1839,40 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** Previous and next skip within the item that is out. While the player plays something else they do nothing. */
     private void step(String service) {
         armClose();
+        if (album != null && "audiobooks".equals(album.get("tab"))) {
+            stepChapter("media_next_track".equals(service));
+            return;
+        }
         readEntity((ok, data, error) -> {
             if (ok && playsThis(data)) call(service, Collections.<String, Object>emptyMap());
         });
+    }
+
+    /**
+     * Previous and next for the audiobook that is out: to the start of the chapter after the one that
+     * plays, or to the start of the one that plays where it began more than five seconds ago, and
+     * else to the chapter before it.
+     */
+    private void stepChapter(boolean forward) {
+        if (player.isEmpty()) return;
+        readEntity((ok, data, error) -> {
+            if (!ok || !playsThis(data)) return;
+            double at = real(attributes(data).get("media_position"));
+            int n = chapterAt(at);
+            double to = -1;
+            if (forward) {
+                if (n + 1 < chapterStarts.size()) to = chapterStarts.get(n + 1);
+            } else if (n >= 0 && at - chapterStarts.get(n) > 5) to = chapterStarts.get(n);
+            else to = n > 0 ? chapterStarts.get(n - 1) : 0;
+            if (to >= 0) seekTo(to);
+        });
+    }
+
+    /** The chapter of the audiobook that is out which holds a place in it, counting from 0. Before the first it is -1. */
+    private int chapterAt(double at) {
+        int n = -1;
+        for (int i = 0; i < chapterStarts.size() && chapterStarts.get(i) <= at + 0.5; i++) n = i;
+        return n;
     }
 
     private void toggleMute() {
@@ -1992,8 +2099,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private boolean playsThis(Object data) {
         if (album == null) return false;
         if (playsName(data, text(album.get("name")))) return true;
-        // The others say it by the track that plays, as a playlist and an audiobook are not named by every entity.
-        if (!"playlists".equals(album.get("tab")) && !"audiobooks".equals(album.get("tab"))) return false;
+        // A playlist says it by the track that plays, as not every entity names it. An audiobook's
+        // entity names the book itself.
+        if ("audiobooks".equals(album.get("tab"))) return playsBook(data);
+        if (!"playlists".equals(album.get("tab"))) return false;
         String now = plain(text(attributes(data).get("media_content_id")));
         if (now.isEmpty()) return false;
         for (Map<String, Object> track : allTracks) {
@@ -2064,6 +2173,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static String tail(String uri) {
         int at = uri.lastIndexOf('/');
         return at < 0 ? "" : uri.substring(at + 1);
+    }
+
+    /** Whether the player's entity names the audiobook that is out, by its address in the library or by its title. */
+    private boolean playsBook(Object data) {
+        Map<?, ?> attributes = attributes(data);
+        return text(album.get("uri")).equals(plain(text(attributes.get("media_content_id"))))
+            || (!text(album.get("name")).isEmpty() && text(album.get("name")).equalsIgnoreCase(text(attributes.get("media_title"))));
     }
 
     /** Whether the player plays the item with that name. An album's name carries its version in brackets. */
@@ -2325,6 +2441,19 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (value instanceof String) {
             try {
                 return (long) Double.parseDouble((String) value);
+            } catch (NumberFormatException notANumber) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    /** A number as Music Assistant tells it, as a double, also where it comes as text. */
+    private static double real(Object value) {
+        if (value instanceof Number) return ((Number) value).doubleValue();
+        if (value instanceof String) {
+            try {
+                return Double.parseDouble((String) value);
             } catch (NumberFormatException notANumber) {
                 return 0;
             }

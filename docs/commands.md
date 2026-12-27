@@ -20,7 +20,7 @@ link, a gesture or Home Assistant can run them.
 - `ks://plugin/music-shelf/stop` stops what plays of the item and puts it back.
 - `ks://plugin/music-shelf/pause` pauses, or goes on.
 - `ks://plugin/music-shelf/press/<button>` runs a button of the shelf: `refresh`, `play`,
-  `track/<number>`, `hold/<number>`, `cancel`, `playnext/<number>`, `append/<number>`, `previous`,
-  `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, `more` and `back`, which turn
+  `track/<number>`, which plays from that track or, in an audiobook, from that chapter, `hold/<number>`,
+  `cancel`, `playnext/<number>`, `append/<number>`, `previous`, `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, `more` and `back`, which turn
   the page of the track list, and `rows`, which opens and closes the list of the rows where the
   switch is too wide for the screen.
