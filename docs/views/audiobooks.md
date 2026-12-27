@@ -39,9 +39,9 @@ The book plays at once and goes on where you left it. Music Assistant keeps that
 the cover starts the book over at its first chapter. While the book plays already, nothing is
 started.
 
-Under the cover lies a band in the book's colours with three rows, as under an album. The first
-names the service and the best quality of the book, such as **MP3 128**. The second holds previous,
-play or pause, and next. The third holds mute, the volume and shuffle.
+Under the cover lies a band in the book's colours. Previous, play or pause and next stand in the
+middle of it, and mute and the volume at its foot. A book has no shuffle, and its band names no
+service, as an album's does.
 
 To the right of the cover stand the book's title and its author, the year, who reads it, how many
 chapters the book has and how long they take together, the **SHELF** pill, the progress bar and the
@@ -59,7 +59,6 @@ chapters.
 | Play or pause | Pauses while the book plays. Goes on where it was paused. Starts the book where it was left when the player plays something else or nothing. |
 | Mute | Mutes the player, or unmutes it. |
 | Volume | The volume of the player, in steps of two percent. |
-| Shuffle | Turns the shuffle of the player's queue on or off. |
 | Progress bar | Jumps to that point of the chapter. It shows while the player plays the book. |
 | SHELF | Stops the book and puts it back. Held, it puts the book back and the reading goes on. |
 
