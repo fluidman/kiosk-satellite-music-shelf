@@ -191,11 +191,14 @@ instead:
 - At most eight commands of a plugin may be pending at once, and Kiosk Satellite disables the plugin
   beyond that. So the pages of the library are asked for three at a time, and a page waits for one
   that came back.
-- An image without a width takes the shape of its picture. The artwork of a podcast is square, so a
-  cover in the shape of a magazine needs a width of its own, and an expression does not learn how
-  tall the shelf is: only a tap on a drawing says it, as `box.h`. So the plugin keeps that height in
-  its storage and publishes it with the shelf, and the view takes a guess by the class of the screen
-  until a tap said it. The drawing over the covers places their taps by the same number.
+- An image without a width takes the shape of its picture, wherever it is placed in a stack: a
+  square picture stays a square, with the card's colour around it. Placed on all four sides it is
+  drawn as large as its place, and `fit: cover` cuts it in the middle. The artwork of a podcast is
+  square, so a cover in the shape of a magazine needs a width of its own, and an expression does
+  not learn how tall the shelf is: only a tap on a drawing says it, as `box.h`. So the plugin keeps
+  that height in its storage and publishes it with the shelf, and the view takes a guess by the
+  class of the screen until a tap said it. The drawing over the covers places their taps by the same
+  number.
 - A `let` that is named twice keeps the later one, without a word. A name that is taken, as `side`
   is by the tape of a cassette, is not for a second thing.
 

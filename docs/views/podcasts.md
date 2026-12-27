@@ -15,8 +15,9 @@ episode to hear plays.
 
 ## The shelf
 
-Podcasts always stand by name. Each stands as its cover, higher than wide, three quarters as wide as
-tall, as a magazine. A band over its lower edge names it, and a round badge at its top right says
+Podcasts always stand by name. Each stands as its cover in a card that is higher than wide, three
+quarters as wide as tall, as a magazine. The artwork fills the card, cut in the middle where it is
+square. A band over its lower edge names it, and a round badge at its top right says
 how many episodes it has, for example **451 EPS**. A podcast without artwork shows its first letter
 on its own colour.
 
@@ -30,8 +31,8 @@ A page holds up to 50 covers. Its last one says **More podcasts** and turns to t
 ## The podcast that is out
 
 The podcast opens where its cover stood. There is no spine beside it: **SHELF** puts it back. The
-cover stands at the left, square, as the artwork of a podcast is, with a band under it in the
-podcast's colour. To the right of it stand the title and the publisher, how many episodes the
+cover stands at the left, square, as the artwork of a podcast is, with a band under it in a shade
+of the podcast's colour, a step darker or lighter than the cover. To the right of it stand the title and the publisher, how many episodes the
 podcast has, the **SHELF** pill, the progress bar and the episodes. To the right of them stand the
 other podcasts of the shelf as square covers, in a row that scrolls. Swipe it to see more, and tap
 one and that podcast opens instead. After the last of the row, the first ones follow, up to the
@@ -42,8 +43,8 @@ The newer episodes follow it in the queue, twenty at most. Music Assistant keeps
 played to the end. A tap on the cover starts with the next episode to hear again. While the podcast
 plays already, nothing is started.
 
-Under the cover lies a band in the podcast's colour, only as tall as its controls take, which leaves
-most of the cover to the artwork. Mute stands at the left of the row with previous, play or pause and
+Under the cover lies a band in a shade of the podcast's colour, only as tall as its controls take,
+which leaves most of the cover to the artwork. Mute stands at the left of the row with previous, play or pause and
 next, which are in the middle. Under them lies the volume bar, as wide as the band, on its lower
 edge, with **−** over its left end and **+** over its right, each a step of two percent. A podcast
 has no shuffle, and its band names no service.
