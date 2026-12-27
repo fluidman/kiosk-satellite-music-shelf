@@ -29,8 +29,8 @@ the library, so a book looks the same everywhere.
 ## The book that is out
 
 The book opens where its spine stood. Its own spine stays at the left: tap it and the book goes
-back, and the reading goes on. The cover stands beside it, higher than wide, three to four, as the
-cover of a book is. A book without artwork shows its first letter instead. The books after it stand
+back, and the reading goes on. The cover stands beside it, higher than wide, two to three, as the
+cover of a paperback is. A book without artwork shows its first letter instead. The books after it stand
 to the right of the chapters, in a row that scrolls. Swipe it to see more, and tap one and that book
 opens instead. After the last book of the row, the first ones follow, up to the book that is open.
 The row goes round once.
@@ -40,8 +40,9 @@ the cover starts the book over at its first chapter. While the book plays alread
 started.
 
 Under the cover lies a band in the book's colours, only as tall as its controls take, which leaves
-most of the book to its cover. Previous, play or pause and next stand above mute and the volume,
-and the volume lies on the band's lower edge. A book has no shuffle, and its band names no
+most of the book to its cover. Mute stands at the left of the row with previous, play or pause and
+next, which are in the middle. Under them lies the volume bar, as wide as the band, on its lower
+edge, with a small speaker symbol over its left end. A book has no shuffle, and its band names no
 service, as an album's does.
 
 To the right of the cover stand the book's title and its author, the year, who reads it, how many

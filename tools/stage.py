@@ -498,11 +498,18 @@ def badge():
             ]}
 
 
-def transport():
+def mute(pad, **extra):
+    """The mute symbol of the volume."""
+    return button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
+                    " : vol > 0 ? 'mdi:volume-medium' : 'mdi:volume-low'"),
+                  e('roomy ? 24 : 16'), e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=pad, **extra)
+
+
+def transportRow():
     """Previous, play or pause and next, in the middle of a row without a frame, on the band under the
-    cover and in the item's colors. Shuffle stands at the right of the volume under it. Every touch
-    tells the plugin. The controls are large where the item is tall enough for them."""
-    return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 10 : 4'), 'children': [
+    cover and in the item's colors. Every touch tells the plugin. The controls are large where the
+    item is tall enough for them."""
+    return {'type': 'row', 'align': 'center', 'gap': e('roomy ? 10 : 4'), 'children': [
         {'type': 'spacer'},
         button('mdi:skip-previous', e('roomy ? 34 : 20'), e("data.album.fg ?? '#F4EFE6'"), link('previous'), pad=2),
         button(e("playing ? 'mdi:pause' : 'mdi:play'"), e('roomy ? 52 : 28'), e("data.album.ac ?? '#F2603A'"),
@@ -512,27 +519,53 @@ def transport():
     ]}
 
 
+def transport():
+    """The playback controls, in a frame as tall as they are. Shuffle stands at the right of the volume
+    under them. A book's volume is a bar without a row of its own, so its mute lies over the left of
+    the frame, and the row stays in the middle of the band. A stack stands each child that has no
+    position in the middle, or where the child's own align says."""
+    return {'type': 'stack', 'visible': e('hasPlayer'), 'height': e('roomy ? 68 : 32'), 'children': [
+        dict(transportRow(), position=EVERYWHERE),
+        mute(pad=2, visible=e('book'), padding=e('roomy ? [6, 4] : [2, 3]'), align='left'),
+    ]}
+
+
+def volumeBar(height, radius=None):
+    """The volume as a bar. Every touch tells the plugin."""
+    bar = {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02,
+           'height': height, 'value': e('vol'), 'color': e("data.album.ac ?? '#F2603A'"),
+           'track': 'rgba(0, 0, 0, .34)', 'on_change': link('volume', e('round(value * 100)'))}
+    if radius is not None:
+        bar['radius'] = radius
+    return bar
+
+
 def volume(shuffle=True):
-    """The volume between its mute at the left and shuffle at its right, both the same size and the
+    """The volume between its mute at its left and shuffle at its right, both the same size and the
     same way from the slider, under the playback controls. Every touch tells the plugin. Under a
-    cassette, whose key shuffle is, the volume ends at its slider, and so it does under a book,
-    whose chapters have an order of their own."""
-    size = e('roomy ? 24 : 16')
+    cassette, whose key shuffle is, the volume ends at its slider. A book has its own, see
+    bookVolume."""
     children = [
-        button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
-                 " : vol > 0 ? 'mdi:volume-medium' : 'mdi:volume-low'"),
-               size, e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=2),
-        {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02, 'radius': e('book ? 0 : 12'),
-         'height': e('roomy ? 28 : 20'), 'value': e('vol'), 'color': e("data.album.ac ?? '#F2603A'"),
-         'track': 'rgba(0, 0, 0, .34)', 'on_change': link('volume', e('round(value * 100)'))},
+        mute(pad=2), volumeBar(e('roomy ? 28 : 20')),
     ]
     if shuffle:
         # Shuffle. With it on, the list shows the order the queue plays.
-        children.append(button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), size,
+        children.append(button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), e('roomy ? 24 : 16'),
                                e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
-                               link('shuffle'), pad=2, visible=e('!book')))
-    return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 8 : 4'),
+                               link('shuffle'), pad=2))
+    return {'type': 'row', 'visible': e('hasPlayer && !book'), 'align': 'center', 'gap': e('roomy ? 8 : 4'),
             'children': children}
+
+
+def bookVolume():
+    """A book's volume: a flat bar as wide as the band, along its lower edge, with a speaker symbol
+    over its left end. The mute stands in the row of the controls above, see transport."""
+    bar = volumeBar(16, radius=0)
+    del bar['flex']
+    return {'type': 'stack', 'visible': e('hasPlayer && book'), 'height': 16, 'children': [
+        dict(bar, position=EVERYWHERE),
+        icon('mdi:volume-high', 10, e("data.album.bg ?? '#2A2019'"), position={'left': 4, 'top': 3}),
+    ]}
 
 
 def card():
@@ -553,13 +586,13 @@ def card():
                 ]},
                 # The band comes with the tracks while the cover unfolds. An album's and a radio
                 # station's fills from the top: where the item comes from, the controls, the volume.
-                # A book's holds its controls above the volume at its foot, and its volume lies on
-                # the band's lower and right edge.
+                # A book's holds its controls, with their mute over their left, above its volume bar,
+                # which is as wide as the band and lies on its lower edge.
                 {'type': 'box', 'height': e('bandH'),
-                 'padding': e('roomy ? (book ? [10, 0, 0, 18] : [10, 18]) : (book ? [4, 0, 0, 10] : [4, 10])'),
+                 'padding': e('roomy ? (book ? [6, 0, 0, 0] : [10, 18]) : (book ? [2, 0, 0, 0] : [4, 10])'),
                  'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
                  'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
-                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(), volume(),
+                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(), volume(), bookVolume(),
                  ]}},
             ]}}
 
@@ -904,7 +937,8 @@ def build():
             # was tapped; without that, and on a screen taller than it is wide enough for, a guess.
             'tall': e("min(data.album != null && data.album.h > 0 ? data.album.h : (compact ? 280 : 520),"
                       " compact ? 440 : 640)"),
-            # An audiobook is a book: its cover is higher than wide, three to four, as a book's is.
+            # An audiobook is a book: its cover is higher than wide, two to three, as a paperback's is,
+            # so that the chapters beside it keep their room.
             'book': e("out && data.album.tab == 'audiobooks'"),
             # The band under the cover holds three rows: where the item comes from, the playback
             # controls and the volume. It is three tenths of the item where that is room for them,
@@ -917,9 +951,9 @@ def build():
             # which is twice what they take. On a shorter shelf they are the small ones, whatever
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
-            'bandH': e('book ? min(roomy ? 136 : 62, round(tall * 0.5))'
+            'bandH': e('book ? min(roomy ? 104 : 54, round(tall * 0.5))'
                        ' : clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
-            'coverW': e('round((tall - bandH) * (book ? 0.75 : 1.116))'),
+            'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.116))'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),
