@@ -523,10 +523,13 @@ def transport():
     """The playback controls, in a frame as tall as they are. Shuffle stands at the right of the volume
     under them. A book's volume is a bar without a row of its own, so its mute lies over the left of
     the frame, and the row stays in the middle of the band. A stack stands each child that has no
-    position in the middle, or where the child's own align says."""
+    position in the middle, or where the child's own align says. A box with an align grows to fill
+    what it is given, so the mute stands in a row, which is only as wide as it is."""
     return {'type': 'stack', 'visible': e('hasPlayer'), 'height': e('roomy ? 68 : 32'), 'children': [
         dict(transportRow(), position=EVERYWHERE),
-        mute(pad=2, visible=e('book'), padding=e('roomy ? [6, 4] : [2, 3]'), align='left'),
+        # A book's mute, at the left of the frame.
+        {'type': 'row', 'visible': e('book'), 'align': 'left', 'gap': 0,
+         'children': [mute(pad=2, padding=e('roomy ? [6, 4] : [2, 3]'))]},
     ]}
 
 
@@ -958,7 +961,9 @@ def build():
             # which is twice what they take. On a shorter shelf they are the small ones, whatever
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
-            'bandH': e('book ? min(roomy ? 104 : 54, round(tall * 0.5))'
+            # A book's band, from the top: the padding, air, a gap, the controls, a gap, the bar.
+            # Roomy that is 6 + 6 + 10 + 68 + 10 + 16, compact 2 + 4 + 2 + 32 + 2 + 16.
+            'bandH': e('book ? min(roomy ? 116 : 58, round(tall * 0.5))'
                        ' : clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
             'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.116))'),
             # What the player does.

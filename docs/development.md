@@ -123,6 +123,10 @@ instead:
   two repeats, each with the whole of a spine's operations.
 - Only a box takes a width of its own. A column with a width is as wide as its content, whatever the
   space. So the cassette's column stands in a box.
+- A box with an `align` grows to fill what it is given. A stack stands a child that has no position
+  in the middle, or where the child's own `align` says. So a box that stands elsewhere in a stack
+  and takes touches, as a book's mute, stands in a row with that align, which is only as wide as the
+  box: with the align on the box itself its touch would cover the whole stack.
 - A drawing cannot show a picture from the network. So the cover in a cassette's label is a box over
   the drawing, in a stack with it, placed by the padding of the stack's child.
 - The text of a drawing is never cut with an ellipsis and does not wrap. So the name on a cassette
