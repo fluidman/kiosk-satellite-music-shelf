@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.fluidman.musicshelf;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.text.Collator;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -39,29 +45,39 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static final String EVENTS = "library";
     private static final String ADDED = "Recently added";
 
-    private static final String[] KINDS = {"albums", "playlists", "radios", "audiobooks"};
+    private static final String[] KINDS = {"albums", "playlists", "radios", "audiobooks", "podcasts"};
     private static final String[] COMMANDS = {
         "music/albums/library_items", "music/playlists/library_items", "music/radios/library_items",
-        "music/audiobooks/library_items"
+        "music/audiobooks/library_items", "music/podcasts/library_items"
     };
     /**
      * What asks for the tracks of an item. The chapters of an audiobook are not tracks of their own:
-     * they are places in the book, which come with the book itself, see readChapters.
+     * they are places in the book, which come with the book itself, see readChapters. The episodes
+     * of a podcast come as a list of their own, see SHOW_COMMANDS.
      */
     private static final String[] TRACK_COMMANDS = {
         "music/albums/album_tracks", "music/playlists/playlist_tracks", "music/radios/radio_tracks",
-        "music/albums/album_tracks"
+        "music/albums/album_tracks", ""
     };
+    /** What asks for the episodes of a podcast, the newest first. Servers name the command differently. */
+    private static final String[] SHOW_COMMANDS = {"music/podcasts/podcast_episodes", "music/podcasts/episodes"};
     /**
      * How many spines a page of the shelf holds at most, the ones that turn included, and how many
      * of a kind are read from Music Assistant at once. The view draws 50 spines per repeat, four of
      * them. A larger library stands on the pages behind it.
      */
     private static final int MAX_ITEMS = 200;
+    /** How many podcasts a page of the shelf holds at most: a repeat draws 50 covers. */
+    private static final int MAX_SHOWS = 50;
     /** The host takes 64 KB for all keys of a plugin together. */
     private static final int MAX_CHARS = 48000;
     /** How many of a kind are read at most, however large the library is. */
     private static final int MAX_LIBRARY = 5000;
+    /**
+     * How many pages of the library are read at once. Kiosk Satellite takes eight commands at once
+     * from a plugin; the shelf reads the view, the cards, the player and the library's events beside.
+     */
+    private static final int LIBRARY_CALLS = 3;
     /** Rows of the track list at once, the two that turn the page included. */
     private static final int MAX_TRACKS = 100;
     /** How many tracks of an item are read at once, and kept at most, however long it is. */
@@ -74,9 +90,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private static final String MORE = "shelf://more";
     private static final String BACK = "shelf://back";
     /** What the turning spines are called by kind: More albums, Previous stations. */
-    private static final String[] KIND_WORDS = {"albums", "playlists", "stations", "audiobooks"};
+    private static final String[] KIND_WORDS = {"albums", "playlists", "stations", "audiobooks", "podcasts"};
     /** What the rows are called on the switch of the view, by kind. */
-    private static final String[] KIND_LABELS = {"ALBUMS", "PLAYLISTS", "RADIO", "AUDIOBOOKS"};
+    private static final String[] KIND_LABELS = {"ALBUMS", "PLAYLISTS", "RADIO", "AUDIOBOOKS", "PODCASTS"};
     /** The list of the rows closes by itself after this long. */
     private static final long MENU_MS = 8000L;
     /** The library is read again when the view opens after this long. */
@@ -148,12 +164,25 @@ public final class MusicShelfPlugin implements KioskPlugin {
         {"pop", "mdi:music-note", "pop"}
     };
     /** The symbol of an item whose genre is not known, one for each kind. Playlists are cassettes, audiobooks books. */
-    private static final String[] KIND_ICONS = {"mdi:album", "mdi:cassette", "mdi:radio", "mdi:book-open-variant"};
+    private static final String[] KIND_ICONS = {"mdi:album", "mdi:cassette", "mdi:radio", "mdi:book-open-variant",
+        "mdi:podcasting"};
     /**
      * While a playlist is out, the player is read this often, so that the tape of the cassette stands
      * where the track that plays is in the playlist.
      */
     private static final long TAPE_MS = 4000L;
+    /** A cover on the podcast shelf that was tapped stands out until it is tapped again, or this long passed. */
+    private static final long PICK_MS = 6000L;
+    /** How many episodes the player's queue takes from the one that starts, on to the newest. */
+    private static final int SHOW_QUEUE = 20;
+    /**
+     * How many episodes of a podcast are asked for at a time. An episode carries its show notes, so a
+     * page of them is heavy, and Kiosk Satellite takes 512 KB for an answer.
+     */
+    private static final int SHOW_PAGE = 40;
+    /** The smallest page of episodes that is asked for again where an answer was too large. */
+    private static final int SHOW_FLOOR = 5;
+    private static final String[] MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     /** Each service: how Music Assistant names it, its color on a spine and its name on the badge. */
     private static final String[][] SERVICES = {
         {"library", "#8CCBFF", "Music Assistant"},
@@ -209,6 +238,17 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private ScheduledFuture<?> menuShuts;
     /** Albums are read as summaries once the full records did not fit the answer. */
     private boolean slimAlbums;
+    /** Podcasts are read as summaries in the same case, which may leave out their count of episodes. */
+    private boolean slimShows;
+    /** Which of SHOW_COMMANDS the server answers. */
+    private int episodesCommand;
+    /**
+     * The episode of the podcast that is out that comes next, as the server names it: the oldest that
+     * was not played to the end. The list reads the newest episodes first, a page at a time, so that
+     * one may not be in it yet, or not in it at all.
+     */
+    private boolean nextIn;
+    private String nextUri = "";
     /** The letter of the index that is on, and where the row starts in its page because of it. */
     private String letter = "";
     private int start;
@@ -221,6 +261,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private int room = MAX_ITEMS;
     /** The rest of the library is still being read in pages behind the first page of each kind. */
     private boolean fetching;
+    /** The pages of the library still to ask for, each a kind and an offset, and how many are asked for now. */
+    private final List<int[]> waiting = new ArrayList<>();
+    private int asking;
     private int firstLeft;
     /** 0 right after a jump, while the shelf shows only its first few spines; 1 once the rest follows. */
     private int window = 1;
@@ -235,6 +278,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** Music Assistant's library events are subscribed. */
     private boolean listening;
     private boolean loading;
+    /** How many pages of the library are still to come, those asked for already and those waiting to be. */
     private int callsLeft;
     private long loadedAt;
     private ScheduledFuture<?> settled;
@@ -292,6 +336,43 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private boolean played;
     /** Counts the items pulled out, so a late answer never lands on another one. */
     private int opened;
+    /**
+     * The podcast whose cover was tapped on the shelf and stands out. Null when none does.
+     */
+    private String picked;
+    private ScheduledFuture<?> unpicks;
+
+    /** How tall the shelf was said to be, from the plugin's storage. Zero where that says nothing. */
+    private long keptShelf() {
+        try {
+            Path file = Paths.get(host.dataDirectory(), SHELF_FILE);
+            String kept = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+            return Math.min(Math.max(whole(kept), 0), 4000);
+        } catch (RuntimeException | IOException failed) {
+            return 0;
+        }
+    }
+
+    /** Takes how tall the shelf is, and keeps it, so that the covers stand right from the next start. */
+    private void rememberShelf(long height) {
+        if (height <= 0 || height == shelfHeight) return;
+        shelfHeight = height;
+        try {
+            Path dir = Paths.get(host.dataDirectory());
+            Files.createDirectories(dir);
+            Files.write(dir.resolve(SHELF_FILE), Long.toString(height).getBytes(StandardCharsets.UTF_8));
+        } catch (RuntimeException | IOException failed) {
+            // Kept for this run only.
+        }
+    }
+    /**
+     * How tall the shelf is, as the drawing over it says when a spine or a cover is tapped. A cover
+     * comes out with that, for an image cannot say how tall it is, and the covers of the podcasts
+     * stand as magazines by it. It is kept in the plugin's own storage, so that they stand so from
+     * the first, before any tap.
+     */
+    private long shelfHeight;
+    private static final String SHELF_FILE = "shelf-height";
 
     public MusicShelfPlugin() {
         collator.setStrength(Collator.PRIMARY);
@@ -301,6 +382,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
     @Override
     public synchronized void start(PluginHost host, Map<String, Object> settings) {
         this.host = host;
+        shelfHeight = keptShelf();
         timer = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "music-shelf");
             thread.setDaemon(true);
@@ -453,8 +535,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * press/&lt;button&gt; runs a button of the shelf: refresh, play, track/&lt;number&gt;, hold/&lt;number&gt;,
      * cancel, playnext/&lt;number&gt;, append/&lt;number&gt;, previous, next, mute, volume/&lt;percent&gt;,
-     * seek/&lt;seconds&gt;, shuffle, more, back and rows. Each does what its name says; more and back turn
-     * the page of the track list, and rows opens and closes the list of the rows.
+     * seek/&lt;seconds&gt;, shuffle, more, back, pick and rows. Each does what its name says; more and back turn
+     * the page of the track list, pick is a tap on a cover of the podcast shelf, and rows opens and
+     * closes the list of the rows.
      */
     private void press(List<String> args) {
         if (args.isEmpty()) return;
@@ -462,6 +545,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
         switch (args.get(0)) {
             case "refresh":
                 load();
+                break;
+            case "pick":
+                pick(rest);
                 break;
             case "play":
                 // A tap on the cover: the item from its start. An audiobook goes on where it was left
@@ -568,6 +654,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         timer = null;
         albumOut = false;
         room = MAX_ITEMS;
+        shelfHeight = 0;
+        episodesCommand = 0;
         shown = false;
         cardShown = 0;
         listening = false;
@@ -575,6 +663,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         looking = false;
         loading = false;
         fetching = false;
+        waiting.clear();
+        asking = 0;
         callsLeft = 0;
         firstLeft = 0;
         from = 0;
@@ -685,7 +775,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
     }
 
     /**
-     * Reads the three kinds from Music Assistant, a page at a time. The shelf stands as soon as each
+     * Reads the kinds from Music Assistant, a page at a time. The shelf stands as soon as each
      * kind has its first page; the rest of the library is read behind it. Nothing happens while an
      * earlier read is still running.
      */
@@ -697,7 +787,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         from = 0;
         room = MAX_ITEMS;
         publishLibrary(true);
-        callsLeft = KINDS.length;
+        callsLeft = 0;
         firstLeft = KINDS.length;
         for (int kind = 0; kind < KINDS.length; kind++) {
             shelf.get(KINDS[kind]).clear();
@@ -705,21 +795,47 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
     }
 
+    /**
+     * Asks for a page of a kind, in the order asked for, at most LIBRARY_CALLS at once: Kiosk
+     * Satellite takes eight commands at once from a plugin, and the shelf reads the player and the
+     * view beside its library. So each kind's first page comes before any second one.
+     */
     private void loadKind(int kind, int offset) {
+        callsLeft++;
+        waiting.add(new int[] {kind, offset});
+        askNext();
+    }
+
+    private void askNext() {
+        if (asking >= LIBRARY_CALLS || host == null || waiting.isEmpty()) return;
+        final int[] page = waiting.remove(0);
+        final int kind = page[0], offset = page[1];
+        asking++;
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("limit", Integer.valueOf(MAX_ITEMS));
         args.put("offset", Integer.valueOf(offset));
         // An album's genre is only in its full record. A library too large for that comes as summaries.
         if (kind == 0) args.put("summary", Boolean.valueOf(slimAlbums));
+        // A podcast's count of episodes is only in its full record, as the genre is.
+        if (kind == 4) args.put("summary", Boolean.valueOf(slimShows));
         try {
-            host.maCall(COMMANDS[kind], args, (ok, data, error) -> collected(kind, offset, ok, data, error));
+            host.maCall(COMMANDS[kind], args, (ok, data, error) -> answered(kind, offset, ok, data, error));
         } catch (RuntimeException failed) {
-            collected(kind, offset, false, null, failed.toString());
+            answered(kind, offset, false, null, failed.toString());
         }
+    }
+
+    /** A page came: the next one is asked for before this is looked at, so a second page a kind asks for stands behind the others. */
+    private synchronized void answered(int kind, int offset, boolean ok, Object data, String error) {
+        asking--;
+        askNext();
+        collected(kind, offset, ok, data, error);
     }
 
     private synchronized void collected(int kind, int offset, boolean ok, Object data, String error) {
         if (host == null) return;
+        // A page asked for came, whatever it says. One it makes the plugin ask for counts from then.
+        callsLeft--;
         if (ok) {
             int sent = list(data, "items").size();
             shelf.get(KINDS[kind]).addAll(extract(kind, data, MAX_LIBRARY - offset));
@@ -737,6 +853,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
         } else if (kind == 0) {
             // Albums are what the shelf is for. The other kinds may simply not exist on a server.
             loadError = describe(error);
+        } else if (kind == 4 && !slimShows) {
+            host.log("Music Shelf: the full podcasts did not load (" + error + "), reading summaries");
+            slimShows = true;
+            shelf.get("podcasts").clear();
+            loadKind(4, 0);
+            return;
         } else {
             host.log("Music Shelf: " + KINDS[kind] + " not loaded: " + error);
         }
@@ -748,7 +870,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
             keepLetter();
             publishLibrary(false);
         }
-        if (--callsLeft > 0) return;
+        if (callsLeft > 0) return;
         fetching = false;
         loadedAt = System.currentTimeMillis();
         sort();
@@ -844,9 +966,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
             String version = text(entry.get("version"));
             String title = version.isEmpty() ? name : name + " (" + version + ")";
             // An album names its artists, an audiobook its authors, a playlist its owner. An audiobook
-            // without authors names its author as the publisher.
+            // without authors, and a podcast, names its publisher.
             String names = names(entry.get("artists") instanceof List ? entry.get("artists") : entry.get("authors"));
-            if (names.isEmpty() && kind == 3) names = text(entry.get("publisher"));
+            if (names.isEmpty() && (kind == 3 || kind == 4)) names = text(entry.get("publisher"));
             if (names.isEmpty()) names = text(entry.get("owner"));
             String[] colors = PALETTE[Math.floorMod(uri.hashCode(), PALETTE.length)];
             String genre = kind == 0 ? genre(entry) : "";
@@ -866,6 +988,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
                 double hours = whole(entry.get("duration")) / 3600.0;
                 spine.put("w", Double.valueOf(Math.round((0.85 + (mix % 7) * 0.11 + Math.min(0.4, hours * 0.02)) * 100) / 100.0));
                 spine.put("hf", Double.valueOf(Math.round((0.80 + (mix / 7) % 6 * 0.04) * 100) / 100.0));
+            }
+            // How many episodes a podcast has, for the badge on its cover.
+            if (kind == 4 && entry.get("total_episodes") instanceof Number) {
+                spine.put("eps", Integer.valueOf(((Number) entry.get("total_episodes")).intValue()));
             }
             spine.put("bg", colors[0]);
             spine.put("fg", colors[1]);
@@ -1087,6 +1213,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         }
         Collections.sort(shelf.get("playlists"), byName);
         Collections.sort(shelf.get("radios"), byName);
+        Collections.sort(shelf.get("podcasts"), byName);
         // Audiobooks by their author, as albums are by their artist, then by their title.
         Collections.sort(shelf.get("audiobooks"), (a, b) -> {
             int byAuthor = collator.compare(text(a.get("sub")), text(b.get("sub")));
@@ -1199,7 +1326,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * ks://plugin/music-shelf/open/&lt;row&gt;/&lt;place&gt;/&lt;height&gt;: the item at that place of that shelf row
      * comes out. The height is how tall the shelf is, which the spine's tap names: the cover is made
-     * as wide. Without it the view takes a guess.
+     * as wide. A cover of a podcast cannot say that, so it takes what the drawing over the covers
+     * said when one was tapped. Without either the view takes a guess.
      */
     private void pullOut(List<String> args) {
         if (args.size() < 2) return;
@@ -1215,12 +1343,15 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (!row.equals(tab) || place < 0 || real < from || real >= items.size()) return;
         shelve();
         Map<String, Object> out = new LinkedHashMap<>();
-        for (String key : new String[] {"uri", "name", "sub", "nar", "img", "bg", "fg", "ac", "id", "p", "year", "sv", "official", "w"}) {
+        for (String key : new String[] {"uri", "name", "sub", "nar", "img", "bg", "fg", "ac", "id", "p", "year", "sv",
+                "official", "w", "eps"}) {
             if (items.get(real).containsKey(key)) out.put(key, items.get(real).get(key));
         }
         out.put("tab", row);
         out.put("i", Integer.valueOf(place));
         long height = args.size() > 2 ? whole(args.get(2)) : 0;
+        if (height <= 0 && "podcasts".equals(row)) height = shelfHeight;
+        if (height > 0) rememberShelf(height);
         if (height > 0) out.put("h", Long.valueOf(Math.min(height, 4000)));
         // The view draws the cover as narrow as the spine it came out of, then it unfolds.
         out.put("opening", Boolean.TRUE);
@@ -1233,6 +1364,48 @@ public final class MusicShelfPlugin implements KioskPlugin {
         readTracks(out, ticket);
         // A radio station is only shown: it plays when one of its tracks is tapped.
         if (!"radios".equals(row)) cassette(out, ticket);
+    }
+
+    /**
+     * press/pick/&lt;place&gt;/&lt;height&gt;: a cover on the shelf of the podcasts was tapped, where the place
+     * is where it stands in the page that shows and the height is how tall the shelf is. The first
+     * tap makes it stand out. The tap on the cover that stands out opens it, as its spine would.
+     */
+    private void pick(List<String> args) {
+        if (host == null || args.isEmpty() || !"podcasts".equals(tab)) return;
+        if (args.size() > 1) rememberShelf(whole(args.get(1)));
+        List<Map<String, Object>> items = shelf.get("podcasts");
+        int place = (int) whole(args.get(0));
+        int real = from + place - (from > 0 ? 1 : 0);
+        if (place < 0 || real < from || real >= items.size()) return;
+        if (items.get(real).containsKey("more") || items.get(real).containsKey("back")) {
+            turn("podcasts", items.get(real).containsKey("more"));
+            return;
+        }
+        String uri = text(items.get(real).get("uri"));
+        if (uri.isEmpty()) return;
+        if (uri.equals(picked)) {
+            pullOut(Arrays.asList("podcasts", args.get(0), args.size() > 1 ? args.get(1) : ""));
+            return;
+        }
+        mark(uri);
+        publishLibrary(loading);
+    }
+
+    /** The cover of that podcast stands out until it is tapped again, or a while passed. Null picks none. */
+    private void mark(String uri) {
+        if (unpicks != null) unpicks.cancel(false);
+        unpicks = null;
+        picked = uri;
+        if (uri == null || timer == null) return;
+        unpicks = timer.schedule(() -> unpick(uri), PICK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void unpick(String uri) {
+        unpicks = null;
+        if (host == null || !uri.equals(picked)) return;
+        picked = null;
+        publishLibrary(loading);
     }
 
     /**
@@ -1249,6 +1422,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
         began = false;
         playerIn = false;
         tracksIn = false;
+        nextIn = false;
+        nextUri = "";
         if (host == null || player.isEmpty()) return;
         readEntity((ok, data, error) -> {
             playerOk = ok;
@@ -1261,6 +1436,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /** The cassette plays once the player and its tracks are both read. Once for the item that is out. */
     private synchronized void begin(Map<String, Object> out, int ticket) {
         if (began || !playerIn || !tracksIn || host == null || player.isEmpty()) return;
+        // A podcast also waits for the episode that comes next, which is asked for with its first page.
+        if (!nextIn && "podcasts".equals(out.get("tab"))) return;
         began = true;
         started(playerOk, playerReading, out, ticket);
     }
@@ -1351,7 +1528,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         trackMappings.clear();
         trackLengths.clear();
         trackIds.clear();
-        trackPage = TRACK_PAGE;
+        trackPage = "podcasts".equals(out.get("tab")) ? SHOW_PAGE : TRACK_PAGE;
         chapterStarts.clear();
         bookCopy = null;
         readTracks(out, ticket, 0, true);
@@ -1366,13 +1543,14 @@ public final class MusicShelfPlugin implements KioskPlugin {
         String where = text(out.get("p"));
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("item_id", text(out.get("id")));
-        args.put("provider_instance_id_or_domain", where.isEmpty() ? "library" : where);
+        // A podcast is asked for as the library keeps it: its episodes are the library's as well.
+        args.put("provider_instance_id_or_domain", where.isEmpty() || row == 4 ? "library" : where);
         // Albums and playlists are asked for by limit and offset. A radio station names its tracks whole.
         if (row != 2) {
             args.put("limit", Integer.valueOf(trackPage));
             if (offset > 0) args.put("offset", Integer.valueOf(offset));
         }
-        String command = TRACK_COMMANDS[row];
+        String command = row == 4 ? SHOW_COMMANDS[episodesCommand] : TRACK_COMMANDS[row];
         try {
             host.maCall(command, args, (ok, data, error) -> tracks(ok, data, error, ticket, offset, first));
         } catch (RuntimeException failed) {
@@ -1439,10 +1617,18 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (host == null || album == null || ticket != opened) return;
         // A book that did not come is one line, itself. That is no trouble.
         if (!ok && first && "audiobooks".equals(album.get("tab"))) ok = true;
+        if (!ok && first && "podcasts".equals(album.get("tab")) && episodesCommand + 1 < SHOW_COMMANDS.length
+            && error != null && (error.startsWith("12") || error.startsWith("InvalidCommand"))) {
+            // This server names the command for the episodes otherwise, as InvalidCommand says.
+            episodesCommand++;
+            readTracks(album, ticket, offset, first);
+            return;
+        }
         if (!ok) {
-            if (error != null && error.startsWith("too_large") && trackPage > TRACK_PAGE / 10) {
+            if (error != null && error.startsWith("too_large") && trackPage > tooLargeFloor(album)) {
                 // Kiosk Satellite takes 512 KB for an answer. Tracks that say much, as a service's do, are
-                // more in a page of 500: that page is asked for again, and the rest in half as many.
+                // more in a page of 500, and the episodes of a podcast, with their show notes, in a page
+                // of 40: that page is asked for again, and the rest in half as many.
                 trackPage /= 2;
                 readTracks(album, ticket, offset, first);
                 return;
@@ -1456,12 +1642,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
             album.put("trouble", describe(error));
             publishAlbum();
             tracksIn = true;
-            begin(album, ticket);
+            ready(album, ticket);
             return;
         }
         List<?> sent = list(data, "tracks");
         if (first) allTracks.clear();
         boolean book = "audiobooks".equals(album.get("tab"));
+        boolean show = "podcasts".equals(album.get("tab"));
         if (book) chapterLines(ok && data instanceof Map ? (Map<?, ?>) data : null);
         else for (Object entry : sent) {
             if (!(entry instanceof Map) || allTracks.size() >= MAX_ALL_TRACKS) continue;
@@ -1476,6 +1663,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
             line.put("title", clip(title, 120));
             line.put("dur", clock(length));
             line.put("uri", text(track.get("uri")));
+            if (show) {
+                // Whether the episode was played to the end, and when it came out.
+                if (Boolean.TRUE.equals(track.get("fully_played"))) line.put("played", Boolean.TRUE);
+                String when = released(track.get("metadata"));
+                if (!when.isEmpty()) line.put("when", when);
+            }
             allTracks.add(line);
             if (track.get("provider_mappings") instanceof List) {
                 for (Object mapping : (List<?>) track.get("provider_mappings")) {
@@ -1500,11 +1693,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (album.get("year") instanceof Number) meta.append(((Number) album.get("year")).intValue()).append(" \u00b7 ");
         // Who reads an audiobook stands after how long its chapters take. A book that names no
         // chapters is one line, itself, and no number of them is said.
+        String word = book ? "chapter" : show ? "episode" : "track";
         if (!book || namedChapters) {
-            meta.append(allTracks.size()).append(allTracks.size() == 1 ? (book ? " chapter" : " track")
-                : (book ? " chapters" : " tracks"));
+            meta.append(allTracks.size()).append(' ').append(word);
+            if (allTracks.size() != 1) meta.append('s');
         }
-        if (trackSeconds > 0) {
+        // How long the episodes of a podcast take together says nothing.
+        if (trackSeconds > 0 && !show) {
             meta.append(meta.length() == 0 ? "" : " \u00b7 ").append(Math.round(trackSeconds / 60.0)).append(" min");
         }
         if (book && !text(album.get("nar")).isEmpty()) {
@@ -1531,10 +1726,51 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (first) {
             wind();
             tracksIn = true;
-            begin(album, ticket);
+            ready(album, ticket);
         }
         // A full page says that more may come.
         if (sent.size() >= trackPage && allTracks.size() < MAX_ALL_TRACKS) readTracks(album, ticket, offset + sent.size(), false);
+    }
+
+    /** Below this many in a page an answer that was too large is taken as one the host cannot take. */
+    private static int tooLargeFloor(Map<String, Object> album) {
+        return "podcasts".equals(album.get("tab")) ? SHOW_FLOOR : TRACK_PAGE / 10;
+    }
+
+    /** The list stands. A podcast then asks for the episode that comes next first, once. */
+    private void ready(Map<String, Object> out, int ticket) {
+        if (!nextIn && "podcasts".equals(out.get("tab"))) readNext(out, ticket);
+        else begin(out, ticket);
+    }
+
+    /**
+     * Asks the server which episode of the podcast that is out comes next, the oldest that was not
+     * played to the end, in an answer of one. Where it does not say, the list says, among the episodes
+     * it has read.
+     */
+    private void readNext(Map<String, Object> out, int ticket) {
+        if (host == null || album != out || ticket != opened) {
+            nextIn = true;
+            return;
+        }
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("item_id", text(out.get("id")));
+        args.put("provider_instance_id_or_domain", "library");
+        args.put("fully_played", Boolean.FALSE);
+        args.put("sort_direction", "asc");
+        args.put("limit", Integer.valueOf(1));
+        askMusic(SHOW_COMMANDS[episodesCommand], args, (ok, data, error) -> {
+            if (album != out || ticket != opened) return;
+            for (Object entry : list(data, "items")) {
+                String uri = entry instanceof Map ? text(((Map<?, ?>) entry).get("uri")) : "";
+                if (!uri.isEmpty()) {
+                    nextUri = uri;
+                    break;
+                }
+            }
+            nextIn = true;
+            begin(out, ticket);
+        });
     }
 
     /**
@@ -1666,13 +1902,18 @@ public final class MusicShelfPlugin implements KioskPlugin {
 
     /**
      * ks://plugin/music-shelf/track/&lt;number&gt;: the item that is out plays from that track. An
-     * audiobook plays from the place its chapter begins.
+     * audiobook plays from the place its chapter begins. A podcast plays that episode, and the ones
+     * that came out after it.
      */
     private void playTrack(List<String> args) {
         if (album == null || player.isEmpty() || args.isEmpty()) return;
         armClose();
         if ("audiobooks".equals(album.get("tab"))) {
             playChapter((int) whole(args.get(0)) - 1);
+            return;
+        }
+        if ("podcasts".equals(album.get("tab"))) {
+            playShow(placeOf(args.get(0)));
             return;
         }
         String trackUri = trackUri(args.get(0));
@@ -1784,16 +2025,126 @@ public final class MusicShelfPlugin implements KioskPlugin {
             });
             return;
         }
+        // A podcast plays with the episode that comes next, wherever its cover is tapped.
+        if ("podcasts".equals(album.get("tab")) && !player.isEmpty()) {
+            playShow(-1);
+            return;
+        }
         playThroughHomeAssistant();
     }
 
     private void playThroughHomeAssistant() {
         if (album == null) return;
+        playThroughHomeAssistant(text(album.get("uri")));
+    }
+
+    /** The item that is out, or one episode of a podcast, through Home Assistant. */
+    private void playThroughHomeAssistant(String uri) {
+        if (album == null || uri.isEmpty()) return;
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("media_content_id", text(album.get("uri")));
+        data.put("media_content_id", uri);
         data.put("media_content_type", "music");
         call("play_media", data);
         readQueueSoon();
+    }
+
+    /**
+     * The podcast that is out plays from the episode at that place of its list, the newest first,
+     * and the queue of the player goes on with the newer ones after it, twenty at most. Without a
+     * place it plays with the next episode to hear, as the server named it, or else with the oldest
+     * episode that was not played to the end, and with the newest where every one was.
+     */
+    private void playShow(int at) {
+        if (album == null) return;
+        int first = at >= 0 && at < allTracks.size() ? at : -1;
+        boolean named = first < 0 && !nextUri.isEmpty();
+        if (named) first = placeOfUri(nextUri);
+        if (first < 0 && !named && !allTracks.isEmpty()) first = nextUnheard();
+        List<String> uris = new ArrayList<>();
+        if (first >= 0) {
+            for (int place = first; place >= 0 && uris.size() < SHOW_QUEUE; place--) {
+                String uri = text(allTracks.get(place).get("uri"));
+                if (!uri.isEmpty()) uris.add(uri);
+            }
+        } else if (named) {
+            // The next episode is beyond the pages the list has read: it plays by itself.
+            uris.add(nextUri);
+        }
+        if (uris.isEmpty()) return;
+        played = true;
+        armClose();
+        if (player.isEmpty()) {
+            playThroughHomeAssistant(uris.get(0));
+            return;
+        }
+        readEntity((ok, data, error) -> {
+            String queue = ok ? queueOf(data) : "";
+            if (queue.isEmpty() || host == null) {
+                playThroughHomeAssistant(uris.get(0));
+                return;
+            }
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("queue_id", queue);
+            args.put("media", uris);
+            args.put("option", "replace");
+            askMusic("player_queues/play_media", args, (done, result, failure) -> {
+                if (!done) playThroughHomeAssistant(uris.get(0));
+                else failed(done, failure, "play_media");
+                readQueueSoon();
+            });
+        });
+    }
+
+    /**
+     * The oldest episode of the podcast that is out that was not played to the end, among the
+     * episodes the list has read so far. The newest where every one was.
+     */
+    private int nextUnheard() {
+        for (int place = allTracks.size() - 1; place >= 0; place--) {
+            if (!Boolean.TRUE.equals(allTracks.get(place).get("played"))) return place;
+        }
+        return 0;
+    }
+
+    /** Where the episode with that uri stands in the list, or -1. */
+    private int placeOfUri(String uri) {
+        for (int place = 0; place < allTracks.size(); place++) {
+            if (uri.equals(allTracks.get(place).get("uri"))) return place;
+        }
+        return -1;
+    }
+
+    /** Where the line with that number stands in the whole list, or -1. */
+    private int placeOf(String number) {
+        long which = whole(number);
+        for (int place = 0; place < allTracks.size(); place++) {
+            if (whole(allTracks.get(place).get("n")) == which) return place;
+        }
+        return -1;
+    }
+
+    /**
+     * When an episode came out, as "18 Dec", or with its year where that is not this one. Empty
+     * where the feed does not say.
+     */
+    private static String released(Object metadata) {
+        Object date = metadata instanceof Map ? ((Map<?, ?>) metadata).get("release_date") : null;
+        String iso = text(date);
+        if (iso.length() < 10) return "";
+        int month;
+        int year;
+        try {
+            month = Integer.parseInt(iso.substring(5, 7));
+            year = Integer.parseInt(iso.substring(0, 4));
+        } catch (NumberFormatException notADate) {
+            return "";
+        }
+        if (month < 1 || month > 12) return "";
+        String day = iso.substring(8, 10);
+        if (day.startsWith("0")) day = day.substring(1);
+        String out = day + " " + MONTHS[month - 1];
+        if (year != Calendar.getInstance().get(Calendar.YEAR)) out += " " + year;
+        return out;
     }
 
     /**
@@ -2038,8 +2389,11 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private void shelve() {
         opened++;
         boolean wider = album != null && room < MAX_ITEMS;
+        // A cover that stood out does so no longer, which the shelf hears of here.
+        boolean stood = picked != null;
         album = null;
         played = false;
+        mark(null);
         if (closesAt != null) closesAt.cancel(false);
         closesAt = null;
         if (revealing != null) revealing.cancel(false);
@@ -2055,7 +2409,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         queueUris.clear();
         queueDropped = false;
         tfrom = 0;
-        if (!wider) return;
+        if (!wider && !stood) return;
         room = MAX_ITEMS;
         // What was out goes first: then the page has all the room the host takes.
         publishAlbum();
@@ -2100,9 +2454,9 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (album == null) return false;
         if (playsName(data, text(album.get("name")))) return true;
         // A playlist says it by the track that plays, as not every entity names it. An audiobook's
-        // entity names the book itself.
+        // entity names the book itself. An episode of a podcast says it as a track does.
         if ("audiobooks".equals(album.get("tab"))) return playsBook(data);
-        if (!"playlists".equals(album.get("tab"))) return false;
+        if (!"playlists".equals(album.get("tab")) && !"podcasts".equals(album.get("tab"))) return false;
         String now = plain(text(attributes(data).get("media_content_id")));
         if (now.isEmpty()) return false;
         for (Map<String, Object> track : allTracks) {
@@ -2182,15 +2536,20 @@ public final class MusicShelfPlugin implements KioskPlugin {
             || (!text(album.get("name")).isEmpty() && text(album.get("name")).equalsIgnoreCase(text(attributes.get("media_title"))));
     }
 
-    /** Whether the player plays the item with that name. An album's name carries its version in brackets. */
+    /**
+     * Whether the player plays the item with that name. An album's name carries its version in brackets.
+     * A podcast is named as the series of the episode that plays.
+     */
     private static boolean playsName(Object data, String name) {
         if (name.isEmpty()) return false;
         String albumName = text(attributes(data).get("media_album_name"));
         String playlist = text(attributes(data).get("media_playlist"));
         String station = text(attributes(data).get("media_channel"));
+        String series = text(attributes(data).get("media_series_title"));
         return (!albumName.isEmpty() && (name.equalsIgnoreCase(albumName) || name.startsWith(albumName + " (")))
             || (!playlist.isEmpty() && playlist.equalsIgnoreCase(name))
-            || (!station.isEmpty() && station.equalsIgnoreCase(name));
+            || (!station.isEmpty() && station.equalsIgnoreCase(name))
+            || (!series.isEmpty() && series.equalsIgnoreCase(name));
     }
 
     /** The shelf as the view reads it. False when Kiosk Satellite took too many changes this second. */
@@ -2204,6 +2563,10 @@ public final class MusicShelfPlugin implements KioskPlugin {
                 data.put(kind, kind.equals(tab) ? page(tab) : new ArrayList<Map<String, Object>>());
             }
             data.put("tab", tab);
+            // The podcast whose cover stands out on the shelf, and how tall the shelf is, by which
+            // the covers stand as magazines.
+            if (picked != null) data.put("picked", picked);
+            if (shelfHeight > 0 && "podcasts".equals(tab)) data.put("h", Long.valueOf(shelfHeight));
             // The rows that have content, each with its name on the switch, and how many letters the
             // longest name has: the view makes the list of the rows as wide as that. The row that
             // shows is among them, as a gesture may show a row that is empty.
@@ -2248,12 +2611,12 @@ public final class MusicShelfPlugin implements KioskPlugin {
         if (loadError != null) {
             status("The shelf could not be loaded. " + loadError, true);
         } else if (shelf.get("albums").isEmpty() && shelf.get("playlists").isEmpty() && shelf.get("radios").isEmpty()
-                && shelf.get("audiobooks").isEmpty()) {
+                && shelf.get("audiobooks").isEmpty() && shelf.get("podcasts").isEmpty()) {
             status(busy ? "Loading your music from Music Assistant..." : "Your Music Assistant library is empty", false);
         } else {
             status(shelf.get("albums").size() + " albums, " + shelf.get("playlists").size()
                 + " playlists, " + shelf.get("radios").size() + " radio stations, "
-                + shelf.get("audiobooks").size() + " audiobooks", false);
+                + shelf.get("audiobooks").size() + " audiobooks, " + shelf.get("podcasts").size() + " podcasts", false);
         }
         return true;
     }
@@ -2287,6 +2650,11 @@ public final class MusicShelfPlugin implements KioskPlugin {
         return out;
     }
 
+    /** How many items a page of a kind holds at most. The covers of podcasts are drawn by a repeat, which takes 50. */
+    private static int pageSize(String kind) {
+        return "podcasts".equals(kind) ? MAX_SHOWS : MAX_ITEMS;
+    }
+
     /**
      * Where the page of a kind that begins there ends: as many of its items as fit, and one less
      * where its last spine turns forward to the rest. The spines that turn count as spines: a page
@@ -2294,7 +2662,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
      */
     private int pageEnd(String kind, int begin) {
         List<Map<String, Object>> full = shelf.get(kind);
-        int rows = Math.min(room, MAX_ITEMS - (begin > 0 ? 1 : 0));
+        int rows = Math.min(room, pageSize(kind) - (begin > 0 ? 1 : 0));
         int count = Math.max(1, Math.min(rows, fits(kind, begin)));
         if (begin + count < full.size() && count == rows && count > 1) count--;
         return Math.min(full.size(), begin + count);
@@ -2305,7 +2673,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
      * begins, as far back as a page reaches.
      */
     private int before(String kind) {
-        int begin = Math.max(0, from - (MAX_ITEMS - 1));
+        int begin = Math.max(0, from - (pageSize(kind) - 1));
         while (begin < from && pageEnd(kind, begin) < from) begin++;
         return begin;
     }
@@ -2319,9 +2687,13 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private int fits(String kind, int begin) {
         List<Map<String, Object>> full = shelf.get(kind);
         int end = begin, chars = 0;
-        while (end < full.size() && end - begin < MAX_ITEMS) {
+        int most = pageSize(kind);
+        while (end < full.size() && end - begin < most) {
+            // The address of a cover of a podcast is long, and is counted on its own; that of the
+            // others is within the rest.
             chars += text(full.get(end).get("uri")).length() + text(full.get(end).get("name")).length()
-                + text(full.get(end).get("sub")).length() + 300;
+                + text(full.get(end).get("sub")).length() + 300
+                + ("podcasts".equals(kind) ? text(full.get(end).get("img")).length() : 0);
             if (chars > MAX_CHARS && end > begin) break;
             end++;
         }

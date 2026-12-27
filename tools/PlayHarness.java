@@ -109,6 +109,11 @@ public final class PlayHarness {
         return out.toString();
     }
 
+    /** Whether Music Assistant was asked with these arguments, whatever the name of the command. */
+    private static boolean askedWith(List<String> asked, String arguments) {
+        return asked.stream().anyMatch(call -> call.endsWith(" " + arguments));
+    }
+
     /** The numbers of the tracks from up to to. */
     private static List<Object> between(int from, int to) {
         List<Object> out = new ArrayList<>();
@@ -125,7 +130,10 @@ public final class PlayHarness {
         return size;
     }
 
-    /** What Music Assistant has: 450 albums, 46 playlists, 3 radio stations, 12 audiobooks of 7 chapters, and what their tracks are. */
+    /**
+     * What Music Assistant has: 450 albums, 46 playlists, 3 radio stations, 12 audiobooks of 7 chapters, 8 podcasts
+     * of up to 30 episodes, and what their tracks are.
+     */
     private static final int ALBUMS = 450;
     private static final int PLAYLISTS = 46;
     private static final int RADIOS = 3;
@@ -133,6 +141,10 @@ public final class PlayHarness {
     private static final int CHAPTERS = 7;
     private static final int TRACKS = 600;
     private static final int PLAYLIST_TRACKS = 520;
+    private static final int PODCASTS = 8;
+    private static final int EPISODES = 30;
+    /** The year the episodes of the podcasts came out, which is this one, so that the list says the day and month alone. */
+    private static final String YEAR = String.valueOf(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR));
 
     private static String artist(int i) {
         return (char) ('A' + i % 26) + "rtist " + i;
@@ -187,10 +199,17 @@ public final class PlayHarness {
         volatile boolean heavy;
         /** When set, the player's entity cannot be read. */
         volatile boolean noEntity;
+        /** When set, the server refuses the command for the episodes of a podcast as newer servers name it, and answers the other name. */
+        volatile boolean older;
+        volatile boolean heavyShows;
+        volatile boolean onePage;
         /** What the host takes for all the data of a plugin together. */
         volatile int cap = 65536;
+        /** The plugin's own storage, as the host gives one. */
+        final String store = System.getProperty("java.io.tmpdir") + "/music-shelf-test-" + System.nanoTime();
 
         @Override public void showWindow(String title, String message, String buttonLabel) {}
+        @Override public String dataDirectory() { return store; }
         @Override public void hideWindow() {}
         @Override public void log(String message) { logs.add(message); }
         @Override public void subscribe(String event) {}
@@ -237,8 +256,24 @@ public final class PlayHarness {
             maCalls.add(command + " " + args);
             // Kiosk Satellite refuses an answer over 512 KB as too_large. While heavy is set, a page of
             // playlist tracks over 125 is that large, as a service's tracks are.
+            // An older server names the command for the episodes of a podcast otherwise, and says InvalidCommand.
+            if (older && command.equals("music/podcasts/podcast_episodes")) {
+                later(() -> callback.onResult(false, null, "12"), 60);
+                return;
+            }
             if (heavy && command.equals("music/playlists/playlist_tracks") && ((Number) args.get("limit")).intValue() > 125) {
                 later(() -> callback.onResult(false, null, "too_large"), 60);
+                return;
+            }
+            // The episodes of a podcast come with their show notes: while heavyShows is set, a page of
+            // them over five is too large. While onePage is set too, the server sends the first page only.
+            boolean episodes = command.equals("music/podcasts/podcast_episodes") || command.equals("music/podcasts/episodes");
+            if (heavyShows && episodes && ((Number) args.get("limit")).intValue() > 5) {
+                later(() -> callback.onResult(false, null, "too_large"), 60);
+                return;
+            }
+            if (onePage && episodes && args.get("offset") instanceof Number) {
+                later(() -> callback.onResult(false, null, "Music Assistant: 12"), 60);
                 return;
             }
             // As the host does: what a command refuses comes back as an error, never as silence.
@@ -300,11 +335,24 @@ public final class PlayHarness {
                 libraryCalls.incrementAndGet();
                 boolean albums = command.contains("albums");
                 boolean books = command.contains("audiobooks");
-                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : books ? AUDIOBOOKS : noRadios ? 0 : RADIOS;
+                boolean shows = command.contains("podcasts");
+                int count = albums ? ALBUMS : command.contains("playlists") ? PLAYLISTS : books ? AUDIOBOOKS
+                    : shows ? PODCASTS : noRadios ? 0 : RADIOS;
                 int limit = ((Number) args.get("limit")).intValue();
                 int offset = ((Number) args.get("offset")).intValue();
                 List<Object> out = new ArrayList<>();
                 for (int i = offset; i < Math.min(offset + limit, count); i++) {
+                    if (shows) {
+                        // A podcast names its publisher and how many episodes it has. Its cover sits on
+                        // the server, behind the picture proxy.
+                        out.add(map("uri", "library://podcast/" + i, "name", "Show " + i, "publisher", "Publisher " + i % 3,
+                                    "item_id", "p" + i, "provider", "library", "total_episodes", EPISODES - i,
+                                    "metadata", map("images", Arrays.asList(map("type", "thumb", "path", "https://example.com/show" + i + ".jpg",
+                                            "remotely_accessible", true, "proxy_id", "show" + i))),
+                                    "provider_mappings", Arrays.asList(map("provider_domain", "podcastfeed",
+                                            "provider_instance", "podcastfeed--p" + i, "item_id", "p" + i))));
+                        continue;
+                    }
                     if (books) {
                         // An audiobook names its authors and who reads it. Its id is no album's.
                         out.add(map("uri", "library://audiobook/b" + i, "name", "Book " + i,
@@ -394,6 +442,40 @@ public final class PlayHarness {
                 }
                 return out;
             }
+            if (command.equals("music/podcasts/podcast_episodes") || command.equals("music/podcasts/episodes")) {
+                // The episodes of a podcast as Music Assistant serves them: the newest first by default,
+                // the oldest first where sort_direction says asc, only those not played to the end
+                // where fully_played says false, a page by limit and offset. The first twenty of a
+                // podcast were played to the end, and every third one was, as a listener gets around
+                // to them. Podcast p1 got four further, p2 four more than that. Each says when it came out.
+                String id = String.valueOf(args.get("item_id"));
+                int count = EPISODES - Integer.parseInt(id.substring(1));
+                int limit = ((Number) args.get("limit")).intValue();
+                int offset = args.get("offset") instanceof Number ? ((Number) args.get("offset")).intValue() : 0;
+                int heard = 20 + (Integer.parseInt(id.substring(1)) % 3) * 4;
+                List<Integer> order = new ArrayList<>();
+                for (int n = 1; n <= count; n++) {
+                    if (Boolean.FALSE.equals(args.get("fully_played")) && (n <= heard || n % 3 == 0)) continue;
+                    order.add("asc".equals(args.get("sort_direction")) ? n : count + 1 - n);
+                }
+                List<Object> out = new ArrayList<>();
+                for (int n : order) {
+                    if (out.size() >= limit) break;
+                    if (offset > 0) {
+                        offset--;
+                        continue;
+                    }
+                    int day = 1 + n % 28;
+                    out.add(map("name", "Episode " + n, "duration", 1800 + 37 * n, "uri", "library://podcast_episode/" + id + "_" + n,
+                                "item_id", id + "_" + n, "provider", "library", "position", n,
+                                "fully_played", n <= heard || n % 3 == 0,
+                                "metadata", map("release_date", YEAR + "-11-" + (day < 10 ? "0" : "") + day + "T05:00:00+00:00"),
+                                "provider_mappings", Arrays.asList(map("provider_domain", "podcastfeed",
+                                        "provider_instance", "podcastfeed--" + id, "item_id", id + " guid-" + n,
+                                        "audio_format", map("content_type", "audio/mpeg", "bit_rate", 128000)))));
+                }
+                return out;
+            }
             if (command.equals("player_queues/items")) {
                 List<Object> out = new ArrayList<>();
                 for (String uri : Arrays.asList("library://track/250", "library://track/1", "library://track/3")) {
@@ -440,12 +522,13 @@ public final class PlayHarness {
               "the spine that turns says what it does: " + item(albums, per));
         check(!item(albums, 0).containsKey("l") && !item(albums, 0).containsKey("da"),
               "what only the plugin keeps is not published: " + item(albums, 0).keySet());
-        check(host.libraryCalls.get() == 6, "the library is read in six pages: three of albums, one of playlists, one of radio, one of audiobooks, got " + host.libraryCalls.get());
+        check(host.libraryCalls.get() == 7, "the library is read in seven pages: three of albums, one each of playlists, radio, audiobooks and podcasts, got " + host.libraryCalls.get());
         check(host.maCalls.get(0).endsWith("music/albums/library_items {limit=200, offset=0, summary=false}")
                   && host.maCalls.get(3).endsWith("music/audiobooks/library_items {limit=200, offset=0}")
-                  && host.maCalls.get(4).endsWith("music/albums/library_items {limit=200, offset=200, summary=false}")
-                  && host.maCalls.get(5).endsWith("music/albums/library_items {limit=200, offset=400, summary=false}"),
-              "each page is asked for by limit and offset: " + join(host.maCalls.subList(0, 6)));
+                  && host.maCalls.get(4).endsWith("music/podcasts/library_items {limit=200, offset=0, summary=false}")
+                  && host.maCalls.get(5).endsWith("music/albums/library_items {limit=200, offset=200, summary=false}")
+                  && host.maCalls.get(6).endsWith("music/albums/library_items {limit=200, offset=400, summary=false}"),
+              "each page is asked for by limit and offset: " + join(host.maCalls.subList(0, 7)));
         Map<String, Object> first = item(albums, 0);
         check("Artist 0".equals(first.get("sub")), "the first album is by Artist 0, got " + first.get("sub"));
         check(Arrays.asList("#8CCBFF").equals(first.get("sv")), "the services of a spine: " + first.get("sv"));
@@ -935,9 +1018,10 @@ public final class PlayHarness {
         // is too wide for the screen, the view shows one row and a list of the others: that list
         // closes by choosing a row, and by itself.
         check(Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
-                            Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS")).equals(library().get("rows"))
+                            Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS"),
+                            Arrays.asList("podcasts", "PODCASTS")).equals(library().get("rows"))
                   && Integer.valueOf(10).equals(library().get("rowsLong")),
-              "the switch names the four rows that have content, and the longest of their names: "
+              "the switch names the five rows that have content, and the longest of their names: "
               + library().get("rows") + ", " + library().get("rowsLong"));
         ask("open", "radios");
         pause(1100);
@@ -964,14 +1048,15 @@ public final class PlayHarness {
         pause(1200);
         check("albums".equals(library().get("tab"))
                   && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
-                                   Arrays.asList("audiobooks", "AUDIOBOOKS")).equals(library().get("rows")),
+                                   Arrays.asList("audiobooks", "AUDIOBOOKS"), Arrays.asList("podcasts", "PODCASTS")).equals(library().get("rows")),
               "a row without items is not on the switch, and the first with items shows: " + library().get("tab")
               + ", " + library().get("rows"));
         ask("open", "radios");
         pause(1100);
         check("radios".equals(library().get("tab")) && row("radios").isEmpty()
                   && Arrays.asList(Arrays.asList("albums", "ALBUMS"), Arrays.asList("playlists", "PLAYLISTS"),
-                                   Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS"))
+                                   Arrays.asList("radios", "RADIO"), Arrays.asList("audiobooks", "AUDIOBOOKS"),
+                                   Arrays.asList("podcasts", "PODCASTS"))
                       .equals(library().get("rows")),
               "a gesture shows the empty row, and the switch names it: " + library().get("rows"));
         host.noRadios = false;
@@ -1202,10 +1287,152 @@ public final class PlayHarness {
               "a book that did not come is one line too, and no trouble: " + album().get("meta") + " " + album().get("trouble"));
         plugin.execute("close", map());
         pause(300);
+
+        // The podcasts stand as their covers. A tap on a cover makes it stand out; the tap on the cover
+        // that stands out brings it out, as tall as the shelf is, and it plays with the next episode
+        // to hear.
+        plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "server", "http://192.168.1.10:8095/"));
+        pause(1100);
+        ask("open", "podcasts");
+        pause(600);
+        List<Object> shows = row("podcasts");
+        check("podcasts".equals(library().get("tab")) && shows.size() == PODCASTS && row("albums").isEmpty(),
+              "the row of the podcasts shows their covers, and them alone: " + shows.size());
+        check("Show 0".equals(item(shows, 0).get("name")) && "Publisher 0".equals(item(shows, 0).get("sub"))
+                  && Integer.valueOf(EPISODES).equals(item(shows, 0).get("eps"))
+                  && "http://192.168.1.10:8095/imageproxy/show0?size=512&fmt=jpg".equals(item(shows, 0).get("img")),
+              "a cover names the podcast, its publisher, how many episodes it has, and where its artwork is: " + item(shows, 0));
+        check(Integer.valueOf(EPISODES - 7).equals(item(shows, 7).get("eps")) && !library().containsKey("picked"),
+              "the last one has fewer episodes, and no cover stands out before one is tapped: " + item(shows, 7));
+        calls = host.maCalls.size();
+        ask("press", "pick", "2", "250");
+        check("library://podcast/2".equals(library().get("picked")) && !host.cards.containsKey("album") && host.maCalls.size() == calls
+                  && Long.valueOf(250).equals(library().get("h")),
+              "a tap on a cover makes it stand out, says how tall the shelf is, and asks for nothing: " + library().get("picked"));
+        ask("press", "pick", "0", "250");
+        check("library://podcast/0".equals(library().get("picked")), "a tap on another cover makes that one stand out: " + library().get("picked"));
+        host.entity = map("state", "idle", "attributes", map("active_queue", "RINCON_1"));
+        calls = host.maCalls.size();
+        host.services.clear();
+        ask("press", "pick", "0", "250");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check("podcasts".equals(album().get("tab")) && "Show 0".equals(album().get("name")) && "Publisher 0".equals(album().get("sub"))
+                  && Long.valueOf(250).equals(album().get("h")) && !library().containsKey("picked"),
+              "the tap on the cover that stands out brings it out, as tall as the shelf is, and no cover stands out anymore: " + album());
+        List<?> episodes = (List<?>) album().get("tracks");
+        check(episodes.size() == EPISODES && "Episode 30".equals(item(episodes, 0).get("title"))
+                  && "Episode 1".equals(item(episodes, EPISODES - 1).get("title")) && "30 episodes".equals(album().get("meta"))
+                  && Boolean.TRUE.equals(item(episodes, 0).get("played")) && !item(episodes, 1).containsKey("played")
+                  && "3 Nov".equals(item(episodes, 0).get("when")) && "2 Nov".equals(item(episodes, 1).get("when")),
+              "the episodes stand newest first, each with when it came out, and those played to the end are marked: "
+              + item(episodes, 0) + " " + item(episodes, 1));
+        check(asked.contains("music/podcasts/podcast_episodes {item_id=p0, provider_instance_id_or_domain=library, limit=40}"),
+              "the episodes are asked for as the library keeps the podcast, forty at a time: " + join(asked));
+        check(asked.contains("music/podcasts/podcast_episodes {item_id=p0, provider_instance_id_or_domain=library, fully_played=false, "
+                  + "sort_direction=asc, limit=1}"),
+              "which episode comes next is asked of the server, in an answer of one: " + join(asked));
+        List<String> next = new ArrayList<>();
+        for (int n = 22; n <= 30; n++) next.add("library://podcast_episode/p0_" + n);
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=" + next + ", option=replace}") && host.services.isEmpty(),
+              "it plays with the oldest episode that was not played to the end, and the newer ones after it: " + join(asked));
+        // A tap on an episode plays that one, and the newer ones after it. Held, it goes into the queue by itself.
+        calls = host.maCalls.size();
+        ask("press", "track", "5");
+        pause(500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        next.clear();
+        for (int n = 26; n <= 30; n++) next.add("library://podcast_episode/p0_" + n);
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=" + next + ", option=replace}"),
+              "a tap on an episode plays it, and the newer ones after it: " + join(asked));
+        ask("press", "hold", "3");
+        pause(60);
+        check(Integer.valueOf(3).equals(album().get("ask")), "holding an episode asks about it");
+        ask("press", "playnext", "3");
+        pause(300);
+        check(host.maCalls.get(host.maCalls.size() - 1).endsWith("media=library://podcast_episode/p0_28, option=next}"),
+              "an episode goes into the queue by itself: " + host.maCalls.get(host.maCalls.size() - 1));
+        // A podcast that plays already is left alone. The player's entity names it as the series of the
+        // episode. It comes out as tall as the shelf is, which the tap on a cover said before.
+        plugin.execute("close", map());
+        pause(300);
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "Episode 26",
+                "media_series_title", "Show 0", "media_content_id", "library://podcast_episode/p0_26", "media_duration", 2762, "media_position", 100));
+        calls = host.maCalls.size();
+        host.services.clear();
+        ask("open", "podcasts", "0");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check(Boolean.TRUE.equals(album().get("plays")) && Long.valueOf(250).equals(album().get("h")) && host.services.isEmpty()
+                  && asked.stream().noneMatch(call -> call.startsWith("player_queues/play_media")),
+              "a podcast that plays already is left alone, and comes out as tall as the shelf is: " + join(asked));
+        // Where more episodes were played, the next one to hear is further on.
+        plugin.execute("close", map());
+        pause(300);
+        host.entity = map("state", "idle", "attributes", map("active_queue", "RINCON_1"));
+        calls = host.maCalls.size();
+        ask("open", "podcasts", "1");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        next.clear();
+        for (int n = 25; n <= 29; n++) next.add("library://podcast_episode/p1_" + n);
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=" + next + ", option=replace}"),
+              "the next episode to hear is the oldest that was not played to the end, of that podcast: " + join(asked));
+        plugin.execute("close", map());
+        pause(300);
+        // A server that names the command for the episodes otherwise is understood after one refusal.
+        calls = host.maCalls.size();
+        host.older = true;
+        ask("open", "podcasts", "2");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        episodes = (List<?>) album().get("tracks");
+        check(asked.contains("music/podcasts/episodes {item_id=p2, provider_instance_id_or_domain=library, limit=40}")
+                  && episodes.size() == EPISODES - 2 && album().get("trouble") == null,
+              "a server that refuses one name of the command for the episodes is asked with the other: " + join(asked));
+        check(asked.contains("music/podcasts/episodes {item_id=p2, provider_instance_id_or_domain=library, fully_played=false, "
+                  + "sort_direction=asc, limit=1}"), "and for the episode that comes next: " + join(asked));
+        host.older = false;
+        plugin.execute("close", map());
+        pause(300);
+        // Episodes that say much come in smaller pages, down to five. Where the server sends the first
+        // page only, the next episode to hear is still the one the server named, beyond that page.
+        // The command keeps the name the older server answered, whatever the server is now.
+        host.entity = map("state", "idle", "attributes", map("active_queue", "RINCON_1"));
+        calls = host.maCalls.size();
+        host.heavyShows = true;
+        host.onePage = true;
+        ask("open", "podcasts", "0");
+        pause(2000);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        episodes = (List<?>) album().get("tracks");
+        check(askedWith(asked, "{item_id=p0, provider_instance_id_or_domain=library, limit=40}")
+                  && askedWith(asked, "{item_id=p0, provider_instance_id_or_domain=library, limit=20}")
+                  && askedWith(asked, "{item_id=p0, provider_instance_id_or_domain=library, limit=10}")
+                  && askedWith(asked, "{item_id=p0, provider_instance_id_or_domain=library, limit=5}")
+                  && !askedWith(asked, "{item_id=p0, provider_instance_id_or_domain=library, limit=2}")
+                  && episodes.size() == 5 && "Episode 30".equals(item(episodes, 0).get("title")) && album().get("trouble") == null,
+              "an answer too large is asked for again in a smaller page, down to five, and the pages that came are the list: " + join(asked));
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=[library://podcast_episode/p0_22], option=replace}"),
+              "the next episode to hear plays by itself where it is beyond the page that came: " + join(asked));
+        host.heavyShows = false;
+        host.onePage = false;
+        plugin.execute("close", map());
+        pause(300);
         host.entity = map("state", "idle", "attributes", map());
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "look", "Light", "server", ""));
         plugin.stop();
 
+        pause(200);
+        // How tall the shelf is kept over a start: the covers stand as magazines by it before any tap.
+        host.cards.clear();
+        plugin.start(host, settings);
+        pause(2500);
+        ask("open", "podcasts");
+        pause(600);
+        check(Long.valueOf(250).equals(library().get("h")),
+              "how tall the shelf is kept over a start, and the shelf says it before any tap: " + library().get("h"));
+        plugin.stop();
         pause(200);
     }
 }

@@ -50,7 +50,7 @@ TARGETS = (ROOT / 'assets' / 'views' / 'music-shelf.json', ROOT / 'assets' / 'ca
 LINK = 'ks://plugin/music-shelf/'
 # The shelf's own buttons. Each runs as press/<button>, so that they are one declared command.
 BUTTONS = {'refresh', 'play', 'track', 'hold', 'cancel', 'playnext', 'append',
-           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows'}
+           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows', 'pick'}
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 # The font of the name on a cassette's label: a handwriting for a playlist of a person's own, print
 # for one of a service. The handwriting comes from Android, so it is not the same on every device.
@@ -249,12 +249,77 @@ def shelf():
     scroll that stands under the item that is out. On the last page of the row, the first spines
     stand again after the last, so that the shelf goes on where it ends."""
     # In a row of books no two spines are as wide, so the plugin says where each one starts.
+    # Podcasts stand as their artwork, in a repeat, with a drawing over them that takes the taps.
     return {
-        'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE,
-        'children': [drawing(e('list'), 'start', e('rowW'), again=(e('again'), 'start', 'len(list)'),
-                             where='item.at * spineW',
-                             whereAgain='(tail + spineW * 0.1 + item.at * spineW)')],
+        'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [
+            dict(drawing(e('list'), 'start', e('rowW'), again=(e('again'), 'start', 'len(list)'),
+                         where='item.at * spineW',
+                         whereAgain='(tail + spineW * 0.1 + item.at * spineW)'),
+                 visible=e('!show')),
+            {'type': 'stack', 'visible': e('show'), 'children': [
+                {'type': 'repeat', 'items': e('list'), 'direction': 'row', 'template': coverTile()},
+                ruler()]},
+        ],
     }
+
+
+def coverTile():
+    """One podcast on the shelf, as a magazine in a rack: its artwork, a band over its lower edge
+    that names it, and a round badge at its top right that says how many episodes it has. The tile
+    is as tall as the shelf, and the cover four fifths of that, with the rest as air over it and
+    under it; that is the layout's, for the template does not know how tall the screen is. How
+    wide the cover is says the plugin by how tall the shelf is, which a tap on the shelf told it:
+    three quarters of its height, as a magazine's. The one that is picked stands a little larger,
+    with less air over it and under it, which moves the ones after it a little along, see ruler.
+    A tap goes through that drawing."""
+    return {'type': 'box', 'padding': [0, 4], 'let': {'picked': e('data.library.picked == item.uri')},
+            'child': {'type': 'column', 'gap': 0, 'children': [
+                {'type': 'spacer', 'flex': 9, 'visible': e('!picked')},
+                {'type': 'spacer', 'flex': 7, 'visible': e('picked')},
+                {'type': 'box', 'flex': 72, 'width': e('picked ? tileWide : tileW'), 'radius': 10, 'clip': True,
+                 'fill': e('item.bg'),
+                 'child': {'type': 'stack', 'children': [
+                     {'type': 'image', 'src': e('item.img'), 'fit': 'cover',
+                      'visible': e('item.img != null')},
+                     # Without artwork: the podcast's ground and its first letter, at a guess at
+                     # the size the others take.
+                     {'type': 'box', 'visible': e('item.img == null'),
+                      'width': e('compact ? 140 : 440'), 'height': e('compact ? 140 : 440'), 'align': 'center',
+                      'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
+                                'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
+                     {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
+                      'fill': 'rgba(0, 0, 0, .45)',
+                      'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
+                                'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
+                     {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
+                      'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
+                      'child': {'type': 'text', 'text': e("item.eps + ' EPS'"), 'size': e('compact ? 10 : 14'),
+                                'weight': 'bold', 'color': '#1D1B18'}},
+                 ]}},
+                {'type': 'spacer', 'flex': 9, 'visible': e('!picked')},
+                {'type': 'spacer', 'flex': 7, 'visible': e('picked')},
+            ]}}
+
+
+def ruler():
+    """The taps on the covers of the shelf: a drawing over them, as wide as their row and as tall as
+    the shelf, which takes a tap on each and says how tall the shelf is, as the drawing of the
+    spines does. A cover that turns the page does that. A first tap on a cover picks it, so that it
+    stands out; a tap on the cover that is picked opens it. The places of the covers are by how tall
+    the plugin says the shelf is, as the covers are drawn, so that they match before any tap said it."""
+    pitch = '(shelfH * 0.6 + 8)'
+    late = ('(count(slice(list, 0, index), x => x.uri == data.library.picked) > 0 ? shelfH * 0.0333 : 0)')
+    mine = 'data.library.picked == item.uri'
+    return {'type': 'vector', 'position': EVERYWHERE, 'ops': [
+        {'type': 'repeat', 'items': e('list'), 'ops': [
+            {'type': 'hit', 'x': e(f'index * {pitch} + {late}'), 'y': 0, 'h': e('box.h'),
+             'w': e(f'shelfH * ({mine} ? 0.6333 : 0.6) + 8'),
+             'tap': {'action': 'navigate', 'navigation_path': e(
+                 "(item.more == true || item.back == true ? '" + LINK + "open/' + tab"
+                 " + (item.more == true ? '/more' : '/back')"
+                 " : " + mine + " ? '" + LINK + "open/' + tab + '/' + (start + index) + '/' + floor(box.h)"
+                 " : '" + LINK + "press/pick/' + (start + index) + '/' + floor(box.h))")}}]},
+    ]}
 
 
 def opened():
@@ -276,16 +341,37 @@ def opened():
         {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
             # The spine of the item that is out, beside its cover or its cassette, as wide as that spine is.
-            drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('(data.album.w ?? 1) * spineW'), back=True),
+            # A podcast has no spine beside its cover: SHELF puts it back.
+            dict(drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('(data.album.w ?? 1) * spineW'), back=True),
+                 visible=e('!show')),
             item(),
             details(),
             # The spines after the tracks take as wide as the tracks do. The scroll stands here once:
             # the template may be 64 KB, and a second scroll, wider beside a cover than beside a
             # cassette, as it was, does not fit in that with the audiobooks.
             {'type': 'stack', 'flex': 3, 'children': [
-                {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'children': [after]}]},
+                {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE,
+                 'visible': e('!show'), 'children': [after]},
+                showsAfter()]},
         ]},
     ]}
+
+
+def showsAfter():
+    """The podcasts after the one that is out, as covers in a row that scrolls. A tap pulls one of
+    them out instead."""
+    return {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'visible': e('show'),
+            'children': [{'type': 'repeat', 'items': e('after'), 'direction': 'row', 'template': {
+                'type': 'box', 'width': e('coverSide'), 'height': e('coverSide'), 'radius': 10, 'clip': True,
+                'margin': [0, 4], 'fill': e('item.bg'),
+                'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)")),
+                'child': {'type': 'stack', 'children': [
+                    {'type': 'image', 'position': EVERYWHERE, 'src': e('item.img'), 'fit': 'cover'},
+                    {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
+                     'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
+                     'child': {'type': 'text', 'text': e("item.eps + ' EPS'"),
+                               'size': e('compact ? 10 : 14'), 'weight': 'bold', 'color': '#1D1B18'}},
+                ]}}}]}
 
 
 def switchPill(text, on, tap):
@@ -444,8 +530,10 @@ def track():
                 # A box, because only a box keeps its content off the edges.
                 {'type': 'box', 'padding': e('compact ? [5, 8] : [6, 8]'),
                  'child': {'type': 'row', 'fill': True, 'align': 'center', 'gap': 6, 'children': [
-                     {'type': 'text', 'visible': e('!current && !turning'), 'width': 16, 'align': 'center',
-                      'text': e('numbered ? item.ord : item.n'), 'size': size, 'color': c('soft')},
+                     # The number of the line, or, in a podcast, when the episode came out.
+                     {'type': 'text', 'visible': e('!current && !turning'), 'width': e('show ? 44 : 16'),
+                      'align': 'center', 'text': e("show ? (item.when ?? '') : numbered ? item.ord : item.n"),
+                      'size': size, 'color': c('soft')},
                      # The way the line turns.
                      {'type': 'icon', 'visible': e('turning'), 'size': size, 'color': c('accent'),
                       'icon': e("item.more == true ? 'mdi:chevron-right' : 'mdi:chevron-left'")},
@@ -454,7 +542,8 @@ def track():
                       'align': 'center', 'child': icon('mdi:pause', e('compact ? 15 : 18'), c('accent'))},
                      {'type': 'text', 'flex': 1, 'text': e('item.title'), 'size': size, 'max_lines': 1,
                       'weight': e("current ? 'semibold' : 'medium'"),
-                      'color': e('turning ? dim : current ? strong : body')},
+                      # An episode that was played to the end is written as a line that turns.
+                      'color': e('turning || item.played == true ? dim : current ? strong : body')},
                      {'type': 'text', 'visible': e('!turning'), 'width': 32, 'text': e('item.dur'), 'size': size,
                       'align': 'end', 'color': c('soft')},
                  ]}},
@@ -806,6 +895,7 @@ def readings():
                                      " + '  start ' + str(start) + '  window ' + str(window)"
                                      " + '  list ' + str(len(list)) + '  shown ' + str(len(shown))"
                                      " + '  i ' + str(ai) + '  cover ' + str(coverW) + '  band ' + str(bandH)"
+                                     " + '  shelf ' + str(shelfH) + ' ' + str(tileW)"
                                      " + '  here ' + str(here) + '  last ' + (data.library.last ?? '')"
                                      " + '  at ' + (data.library.at ?? '')"
                                      " + '  cassette ' + str(cassette) + ' ' + str(cassetteW)"
@@ -850,6 +940,8 @@ def build():
             'pad': e('compact ? 10 : 16'),
             'hasPlayer': e("who != ''"),
             'tab': e("data.library.tab ?? 'albums'"),
+            # The row that shows is the one of the podcasts, which stand as their covers.
+            'show': e("tab == 'podcasts'"),
             # The height of the strip above the shelf, and the switch of the rows in it. The plugin
             # names the rows that have content, each with its label. A letter of a label is about 8
             # wide on a short screen and 10 otherwise, a pill has 20 or 24 around its label, and 2
@@ -874,7 +966,9 @@ def build():
             # The row on the shelf, and where it starts because of the letter that is on.
             'whole': e("tab == 'playlists' ? (data.library.playlists ?? [])"
                        " : (tab == 'radios' ? (data.library.radios ?? [])"
-                       " : (tab == 'audiobooks' ? (data.library.audiobooks ?? []) : (data.library.albums ?? [])))"),
+                       " : (tab == 'audiobooks' ? (data.library.audiobooks ?? [])"
+                       " : (tab == 'podcasts' ? (data.library.podcasts ?? [])"
+                       " : (data.library.albums ?? []))))"),
             'start': e('data.library.start ?? 0'),
             'window': e('data.library.window ?? 1'),
             'list': e('slice(whole, start, window == 0 ? start + 4 : len(whole))'),
@@ -882,12 +976,12 @@ def build():
             # goes on after its last spine with the first ones again: as many as a screen holds, and
             # every item once more at most, so that the shelf has no end. A drawing has 2000
             # operations, nine to a spine, and a repeat takes 200: what the first one leaves is what
-            # the second may take.
+            # the second may take. The covers of podcasts stand once: their row does not go round.
             'turns': e('find(whole, x => x.more == true) != null'),
             'room': e('floor(2000 / 9)'),
-            'again': e('window != 0 && !turns'
-                       ' ? slice(whole, start, start + max(0, min(30, room - len(list),'
-                       ' count(whole, x => !(x.more == true || x.back == true))))) : []'),
+            'again': e('show || window == 0 || turns'
+                       ' ? [] : slice(whole, start, start + max(0, min(30, room - len(list),'
+                       ' count(whole, x => !(x.more == true || x.back == true)))))'),
             # Books are not all as wide or as tall. The plugin says of each how wide and how tall it
             # is, in parts of a standard spine and of the shelf's height, and where it starts in its
             # row, in standard spines, a tenth of one between two. tail is where the last spine of a
@@ -903,7 +997,8 @@ def build():
                         " : (tab == 'playlists' ? 'No playlists in your Music Assistant library yet.'"
                         " : (tab == 'radios' ? 'No radio stations in your Music Assistant library yet.'"
                         " : (tab == 'audiobooks' ? 'No audiobooks in your Music Assistant library yet.'"
-                        " : 'No albums in your Music Assistant library yet.'))))"),
+                        " : (tab == 'podcasts' ? 'No podcasts in your Music Assistant library yet.'"
+                        " : 'No albums in your Music Assistant library yet.')))))"),
             # The item that is out: its place in the row, and how far its cover has unfolded.
             'out': e('data.album != null'),
             'ai': e('data.album != null && data.album.i != null ? data.album.i : 0'),
@@ -921,8 +1016,9 @@ def build():
             'tall': e("min(data.album != null && data.album.h > 0 ? data.album.h : (compact ? 280 : 520),"
                       " compact ? 440 : 640)"),
             # An audiobook is a book: its cover is higher than wide, two to three, as a paperback's is,
-            # so that the chapters beside it keep their room.
-            'book': e("out && data.album.tab == 'audiobooks'"),
+            # so that the chapters beside it keep their room. A podcast that is out is drawn as one:
+            # no shuffle, and no service on its band.
+            'book': e("out && (data.album.tab == 'audiobooks' || data.album.tab == 'podcasts')"),
             # A playlist that is out is a cassette.
             'cassette': e("out && data.album.tab == 'playlists'"),
             # The band under the cover, and under the cassette: where the item comes from, air, the
@@ -940,7 +1036,17 @@ def build():
             # 17 and 13.
             'bandH': e('(book || cassette) ? min(roomy ? 124 : 58, round(tall * 0.5))'
                        ' : min(roomy ? 146 : 72, round(tall * 0.5))'),
-            'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.04))'),
+            # The cover of a podcast is square, as its artwork is, and takes the height over the band.
+            'coverW': e('round((tall - bandH) * (show ? 1 : book ? 0.68 : 1.04))'),
+            # The covers of the other podcasts that stand beside the episodes.
+            'coverSide': e('round(tall * 0.45)'),
+            # The covers on the shelf stand as magazines, three quarters as wide as tall. How tall the
+            # shelf is, in the view's pixels, says the plugin, as a tap on the shelf told it; before
+            # that, the same guess as for an item that is out. A cover is four fifths of the shelf,
+            # the one that is picked 76 ninetieths.
+            'shelfH': e('data.library != null && data.library.h > 0 ? data.library.h : (compact ? 280 : 520)'),
+            'tileW': e('round(shelfH * 0.6)'),
+            'tileWide': e('round(shelfH * 76 / 90 * 0.75)'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),

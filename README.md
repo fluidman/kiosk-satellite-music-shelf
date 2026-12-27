@@ -20,14 +20,16 @@
 
 Music Shelf is a plugin for [Kiosk Satellite](https://kiosksatellite.com) that shows your
 [Music Assistant](https://www.music-assistant.io) library the way it would stand on a real shelf:
-albums as CD spines, playlists as cassettes, audiobooks as books. Swipe along the shelf or tap a
-letter to jump to an artist. Tap a spine and the item comes out where it stood, with its tracks and
-the player controls next to it.
+albums as CD spines, playlists as cassettes, audiobooks as books, podcasts as magazines. Swipe along
+the shelf or tap a letter to jump to an artist. Tap a spine and the item comes out where it stood,
+with its tracks and the player controls next to it.
 
 - An album or a playlist starts playing as soon as you pull it out. While a playlist plays, the
   reels turn and the tape winds from one reel to the other.
 - An audiobook goes on where you left it. It stands on the shelf as a book, as tall and as wide as
   its own, and opens with its cover and its chapters.
+- A podcast stands on the shelf as its cover. Tap it and it stands out, tap it again and it opens
+  with its episodes, and the next one to hear plays.
 - Hold a track to play it next or to add it to the end of the queue.
 - **SHELF** puts the item back and stops the music. Hold it to put the item back and keep playing.
 - Dark or light look, or whatever the kiosk is set to.
@@ -35,14 +37,14 @@ the player controls next to it.
   list.
 - Works as a view or as a dashboard card.
 
-Radio stations are on the shelf too. They get their own look later, as do podcasts and a search.
+Radio stations are on the shelf too. They get their own look later, as does a search.
 
 Music Shelf was written with the help of AI. Every release is thoroughly tested on an Echo Show 5
 (1st gen) and a Lenovo Smart Display 10.
 
 Every view in both looks, with all it can do: [Albums](docs/views/albums.md),
-[Playlists](docs/views/playlists.md) and [Audiobooks](docs/views/audiobooks.md). What they have in
-common is in [The views](docs/views/README.md).
+[Playlists](docs/views/playlists.md), [Audiobooks](docs/views/audiobooks.md) and
+[Podcasts](docs/views/podcasts.md). What they have in common is in [The views](docs/views/README.md).
 
 ## Requirements
 
@@ -83,6 +85,8 @@ A card looks best on a dashboard without header and footer, with margins of 0.
   Pick one that is.
 - **No audiobooks:** Music Assistant keeps audiobooks apart from music and needs a provider that is
   set up for them. How, is in [Audiobooks](docs/views/audiobooks.md#what-music-assistant-needs).
+- **No podcasts:** add podcasts in Music Assistant first, under **Podcasts** with the address of
+  their feed.
 
 Otherwise open an [issue](https://github.com/fluidman/kiosk-satellite-music-shelf/issues) with the
 device, the Kiosk Satellite version and the Music Shelf version.
@@ -96,7 +100,7 @@ has. It sends nothing anywhere else and never sees the Music Assistant token.
 
 ```sh
 python tools/stage.py    # rewrite the templates after a change to the stage
-python tools/test.py     # compile, 159 checks of the plugin, the templates, a built package
+python tools/test.py     # compile, 179 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip
 ```
 

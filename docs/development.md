@@ -28,6 +28,15 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   a size of its own, from its address in the library and from how long it is. The plugin publishes
   it as `w`, in standard spines, and `hf`, the part of the shelf's height it takes, and where the
   book starts in the row as `at`.
+- Podcasts are a fifth kind, read with `music/podcasts/library_items`, 50 per page. Their covers
+  stand in a `repeat`, not in a drawing, for a drawing cannot show a picture from the network, with
+  a drawing over them that takes the taps, as the spines do. A first tap makes a cover stand out for
+  six seconds, a tap on it again pulls the podcast out. The episodes come with
+  `music/podcasts/podcast_episodes`, forty at a time, for an episode carries its show notes, which
+  makes an answer heavy. A server that names the command `music/podcasts/episodes` is asked that way
+  after one refusal. The next episode to hear is asked for on its own, the oldest that was not
+  played to the end, in an answer of one, so that it plays before the list has read every page. The
+  queue of the player takes it and up to nineteen newer episodes after it.
 - Every control of the view is a dashboard link to one of the plugin's commands. This is how the
   plugin knows when the item was last touched, and it puts the item back when nobody has touched it
   for a while.
@@ -49,7 +58,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 159 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 179 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 
@@ -177,7 +186,18 @@ instead:
   it. So the list of the rows is a box with a width of its own.
 - Kiosk Satellite takes 512 KB for the answer of one Music Assistant command, and answers `too_large`
   beyond that. The tracks of an item are asked for 500 at a time, and where that is too large the
-  page is halved until it is taken.
+  page is halved until it is taken. The episodes of a podcast are asked for 40 at a time, and halved
+  down to five.
+- At most eight commands of a plugin may be pending at once, and Kiosk Satellite disables the plugin
+  beyond that. So the pages of the library are asked for three at a time, and a page waits for one
+  that came back.
+- An image without a width takes the shape of its picture. The artwork of a podcast is square, so a
+  cover in the shape of a magazine needs a width of its own, and an expression does not learn how
+  tall the shelf is: only a tap on a drawing says it, as `box.h`. So the plugin keeps that height in
+  its storage and publishes it with the shelf, and the view takes a guess by the class of the screen
+  until a tap said it. The drawing over the covers places their taps by the same number.
+- A `let` that is named twice keeps the later one, without a word. A name that is taken, as `side`
+  is by the tape of a cassette, is not for a second thing.
 
 ## Tested devices
 
