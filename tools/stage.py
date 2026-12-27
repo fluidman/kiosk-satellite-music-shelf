@@ -279,12 +279,14 @@ def coverTile():
                 {'type': 'box', 'flex': 72, 'width': e('picked ? tileWide : tileW'), 'radius': 10, 'clip': True,
                  'fill': e('item.bg'),
                  'child': {'type': 'stack', 'children': [
-                     {'type': 'image', 'src': e('item.img'), 'fit': 'cover',
+                     # The artwork fills the card, cut in the middle where it is square: an image
+                     # placed on all four sides is drawn as large as its place, one that is not keeps
+                     # the shape of its picture.
+                     {'type': 'image', 'src': e('item.img'), 'fit': 'cover', 'position': EVERYWHERE,
                       'visible': e('item.img != null')},
                      # Without artwork: the podcast's ground and its first letter, at a guess at
                      # the size the others take.
-                     {'type': 'box', 'visible': e('item.img == null'),
-                      'width': e('compact ? 140 : 440'), 'height': e('compact ? 140 : 440'), 'align': 'center',
+                     {'type': 'box', 'visible': e('item.img == null'), 'position': EVERYWHERE, 'align': 'center',
                       'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
                                 'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
                      {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
@@ -660,9 +662,13 @@ def band():
     """What lies under a cover or under a cassette, in the item's colors: where the item comes from,
     where it says so, then air, the controls and the volume bar on its lower edge. It comes with the
     tracks while the item unfolds. It carries the item's ground itself, so that a cassette, which
-    hangs in the room above it, needs no card around it."""
+    hangs in the room above it, needs no card around it. The band of a podcast is a shade off its
+    cover, darker in the dark look and lighter in the light one, so that the square of the cover
+    stands apart from it: the artwork of a podcast is often the colour of its own ground."""
     return {'type': 'box', 'height': e('bandH'), 'padding': e('roomy ? [6, 0, 0, 0] : [2, 0, 0, 0]'),
-            'fill': e("cassette ? mix(data.album.bg ?? panel, '#FFFFFF', 0.24) : (data.album.bg ?? '#2A2019')"),
+            'fill': e("cassette ? mix(data.album.bg ?? panel, '#FFFFFF', 0.24)"
+                      " : show ? mix(data.album.bg ?? '#2A2019', dark ? '#000000' : '#FFFFFF', 0.24)"
+                      " : (data.album.bg ?? '#2A2019')"),
             'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
             'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
                 # A cassette says where it comes from on its label, and a book does not say it.
