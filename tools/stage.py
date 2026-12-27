@@ -563,15 +563,17 @@ def volume(shuffle=True):
 def bookVolume():
     """A book's volume: a flat bar as wide as the band, along its lower edge, with minus over its left
     end and plus over its right, as far from the edge as each other. Each takes a step of two
-    percent, as the bar does. The mute stands in the row of the controls above, see transport."""
-    bar = volumeBar(16, radius=0)
+    percent, as the bar does. The bar is 24 high where the controls are large and 16 where they are
+    small. The mute stands in the row of the controls above, see transport."""
+    high = e('roomy ? 24 : 16')
+    bar = volumeBar(high, radius=0)
     del bar['flex']
 
     def step(symbol, name, where):
-        return {'type': 'box', 'padding': 2, 'position': where,
+        return {'type': 'box', 'padding': e('roomy ? 4 : 2'), 'position': where,
                 'tap': link('volume', e(f'clamp(round((vol {symbol} 0.02) * 100), 0, 100)')),
-                'child': icon(name, 12, e("data.album.bg ?? '#2A2019'"))}
-    return {'type': 'stack', 'visible': e('hasPlayer && book'), 'height': 16, 'children': [
+                'child': icon(name, e('roomy ? 16 : 12'), e("data.album.bg ?? '#2A2019'"))}
+    return {'type': 'stack', 'visible': e('hasPlayer && book'), 'height': high, 'children': [
         dict(bar, position=EVERYWHERE),
         step('-', 'mdi:minus', {'left': 0, 'top': 0}),
         step('+', 'mdi:plus', {'right': 0, 'top': 0}),
@@ -962,8 +964,8 @@ def build():
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
             # A book's band, from the top: the padding, air, a gap, the controls, a gap, the bar.
-            # Roomy that is 6 + 6 + 10 + 68 + 10 + 16, compact 2 + 4 + 2 + 32 + 2 + 16.
-            'bandH': e('book ? min(roomy ? 116 : 58, round(tall * 0.5))'
+            # Roomy that is 6 + 6 + 10 + 68 + 10 + 24, compact 2 + 4 + 2 + 32 + 2 + 16.
+            'bandH': e('book ? min(roomy ? 124 : 58, round(tall * 0.5))'
                        ' : clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
             'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.116))'),
             # What the player does.
