@@ -522,7 +522,7 @@ def volume(shuffle=True):
         button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
                  " : vol > 0 ? 'mdi:volume-medium' : 'mdi:volume-low'"),
                size, e("data.album.fg ?? '#F4EFE6'"), link('mute'), pad=2),
-        {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02,
+        {'type': 'slider', 'flex': 1, 'min': 0, 'max': 1, 'step': 0.02, 'radius': e('book ? 0 : 12'),
          'height': e('roomy ? 28 : 20'), 'value': e('vol'), 'color': e("data.album.ac ?? '#F2603A'"),
          'track': 'rgba(0, 0, 0, .34)', 'on_change': link('volume', e('round(value * 100)'))},
     ]
@@ -553,14 +553,13 @@ def card():
                 ]},
                 # The band comes with the tracks while the cover unfolds. An album's and a radio
                 # station's fills from the top: where the item comes from, the controls, the volume.
-                # A book's names no service and has no shuffle, so its controls stand in the middle
-                # of it and the volume lies at its foot.
+                # A book's holds its controls above the volume at its foot, and its volume lies on
+                # the band's lower and right edge.
                 {'type': 'box', 'height': e('bandH'),
-                 'padding': e('roomy ? (book ? [10, 18, 0, 18] : [10, 18]) : (book ? [4, 10, 0, 10] : [4, 10])'),
+                 'padding': e('roomy ? (book ? [10, 0, 0, 18] : [10, 18]) : (book ? [4, 0, 0, 10] : [4, 10])'),
                  'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
                  'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
-                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(),
-                     {'type': 'spacer', 'visible': e('book')}, volume(),
+                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(), volume(),
                  ]}},
             ]}}
 
@@ -905,19 +904,21 @@ def build():
             # was tapped; without that, and on a screen taller than it is wide enough for, a guess.
             'tall': e("min(data.album != null && data.album.h > 0 ? data.album.h : (compact ? 280 : 520),"
                       " compact ? 440 : 640)"),
+            # An audiobook is a book: its cover is higher than wide, three to four, as a book's is.
+            'book': e("out && data.album.tab == 'audiobooks'"),
             # The band under the cover holds three rows: where the item comes from, the playback
-            # controls and the volume. A book's stands as tall with less in it: its controls and the
-            # volume at its foot. It is three tenths of the item where that is room for them,
+            # controls and the volume. It is three tenths of the item where that is room for them,
             # and what they take where it is not: on a tall shelf stand the large controls, which
-            # take more than three tenths of it. The cover is what is left, a little wider than tall,
-            # as the room beside the spines allows.
+            # take more than three tenths of it. A book's names no service and has no shuffle: its
+            # band is only as tall as its controls and the volume at its foot take, a little air
+            # above them, which leaves more of the item to its cover. The cover is what is left, a
+            # little wider than tall, as the room beside the spines allows.
             # The controls in the band are large where the item is tall enough for them: from 344,
             # which is twice what they take. On a shorter shelf they are the small ones, whatever
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
-            'bandH': e('clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
-            # An audiobook is a book: its cover is higher than wide, three to four, as a book's is.
-            'book': e("out && data.album.tab == 'audiobooks'"),
+            'bandH': e('book ? min(roomy ? 136 : 62, round(tall * 0.5))'
+                       ' : clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
             'coverW': e('round((tall - bandH) * (book ? 0.75 : 1.116))'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
