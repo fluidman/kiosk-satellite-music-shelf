@@ -17,6 +17,8 @@ All notable changes to Music Shelf are documented here. The format follows
 
 - The row of the spines to the right of an item that is out is as wide as the tracks, beside a
   cover and beside a cassette. It was wider beside a cover.
+- Music Shelf has a new plugin icon, with books and a CD on a dark ground. The Plugin Manager and
+  Community Plugins show it.
 
 ## [0.5.8] - 2026-12-26
 
