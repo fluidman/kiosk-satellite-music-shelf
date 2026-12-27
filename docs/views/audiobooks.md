@@ -39,8 +39,9 @@ The book plays at once and goes on where you left it. Music Assistant keeps that
 the cover starts the book over at its first chapter. While the book plays already, nothing is
 started.
 
-Under the cover lies a band in the book's colours. Previous, play or pause and next stand in the
-middle of it, and mute and the volume at its foot. A book has no shuffle, and its band names no
+Under the cover lies a band in the book's colours, only as tall as its controls take, which leaves
+most of the book to its cover. Previous, play or pause and next stand above mute and the volume,
+and the volume lies on the band's lower edge. A book has no shuffle, and its band names no
 service, as an album's does.
 
 To the right of the cover stand the book's title and its author, the year, who reads it, how many
