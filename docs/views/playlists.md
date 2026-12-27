@@ -60,8 +60,10 @@ back, the tape winds back to its start.
 
 ### The controls
 
-Four keys stand under the window: previous, play or pause, next and shuffle. At the foot of the
-card are mute and the volume.
+Under the cassette lies the band that every item has: mute at the left of the row with previous,
+play or pause and next, which are in the middle, and shuffle at its right. Under them lies the
+volume bar, as wide as the card, on its lower edge, with **−** over its left end and **+** over its
+right, each a step of two percent.
 
 | Control | What it does |
 | --- | --- |
@@ -71,9 +73,9 @@ card are mute and the volume.
 | Play or pause | Pauses while the playlist plays. Goes on while the playlist is paused. Starts the playlist when the player plays something else or nothing. |
 | Shuffle | Turns the shuffle of the player's queue on or off. On, while the playlist plays, the tracks stand in the order of the queue and are numbered as the queue plays it. |
 | Mute | Mutes the player, or unmutes it. |
-| Volume | The volume of the player, in steps of two percent. |
+| Volume | The volume of the player, in steps of two percent. **−** and **+** on the bar take one step. |
 
-The controls need the **Player** setting. Without a player the keys are dimmed.
+The controls need the **Player** setting. Without a player they are left out.
 
 ### The tracks
 

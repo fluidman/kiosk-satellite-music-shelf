@@ -277,8 +277,7 @@ def opened():
         {'type': 'row', 'position': EVERYWHERE, 'align': 'stretch', 'gap': 3, 'children': [
             # The spine of the item that is out, beside its cover or its cassette, as wide as that spine is.
             drawing(e('slice(whole, ai, ai + 1)'), 'ai', e('(data.album.w ?? 1) * spineW'), back=True),
-            {**card(), 'visible': e('!cassette')},
-            {**cassette(), 'visible': e('cassette')},
+            item(),
             details(),
             # The spines after the tracks take as wide as the tracks do. The scroll stands here once:
             # the template may be 64 KB, and a second scroll, wider beside a cover than beside a
@@ -489,8 +488,8 @@ def chooser():
 
 def badge():
     """Which service plays the item: its color and its name, with the best copy's quality. It stands
-    on the band under the cover, but not under a book's."""
-    return {'type': 'row', 'visible': e("label != '' && !book"), 'align': 'center', 'gap': 7, 'children': [
+    on the band under the cover where the band says where the item comes from, see band."""
+    return {'type': 'row', 'align': 'center', 'gap': 7, 'children': [
                 {'type': 'box', 'width': 8, 'height': 8, 'radius': 999, 'fill': e('dot')},
                 {'type': 'text', 'text': e("upper(label + (data.album.q != null ? '  \u00b7  ' + data.album.q : ''))"),
                  'size': e('roomy ? 12 : 10'), 'weight': 'medium', 'spacing': 1.2,
@@ -520,16 +519,21 @@ def transportRow():
 
 
 def transport():
-    """The playback controls, in a frame as tall as they are. Shuffle stands at the right of the volume
-    under them. A book's volume is a bar without a row of its own, so its mute lies over the left of
-    the frame, and the row stays in the middle of the band. A stack stands each child that has no
-    position in the middle, or where the child's own align says. A box with an align grows to fill
-    what it is given, so the mute stands in a row, which is only as wide as it is."""
+    """The playback controls, in a frame as tall as they are: previous, play or pause and next in the
+    middle, the mute over the left of the frame and, where the kind has shuffle, over its right. The
+    volume is the bar under the frame, see volumeFoot. A stack stands each child that has no position
+    in the middle, or where the child's own align says. A box with an align grows to fill what it is
+    given, so each of the two stands in a row, which is only as wide as it is."""
+    inset = e('roomy ? [6, 4] : [2, 3]')
     return {'type': 'stack', 'visible': e('hasPlayer'), 'height': e('roomy ? 68 : 32'), 'children': [
         dict(transportRow(), position=EVERYWHERE),
-        # A book's mute, at the left of the frame.
-        {'type': 'row', 'visible': e('book'), 'align': 'left', 'gap': 0,
-         'children': [mute(pad=2, padding=e('roomy ? [6, 4] : [2, 3]'))]},
+        {'type': 'row', 'align': 'left', 'gap': 0, 'children': [mute(pad=2, padding=inset)]},
+        # Shuffle. With it on, the list shows the order the queue plays. A book has none: its
+        # chapters have an order of their own.
+        {'type': 'row', 'align': 'right', 'visible': e('!book'), 'gap': 0, 'children': [
+            button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), e('roomy ? 24 : 16'),
+                   e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
+                   link('shuffle'), pad=2, padding=inset)]},
     ]}
 
 
@@ -543,28 +547,11 @@ def volumeBar(height, radius=None):
     return bar
 
 
-def volume(shuffle=True):
-    """The volume between its mute at its left and shuffle at its right, both the same size and the
-    same way from the slider, under the playback controls. Every touch tells the plugin. Under a
-    cassette, whose key shuffle is, the volume ends at its slider. A book has its own, see
-    bookVolume."""
-    children = [
-        mute(pad=2), volumeBar(e('roomy ? 28 : 20')),
-    ]
-    if shuffle:
-        # Shuffle. With it on, the list shows the order the queue plays.
-        children.append(button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), e('roomy ? 24 : 16'),
-                               e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
-                               link('shuffle'), pad=2))
-    return {'type': 'row', 'visible': e('hasPlayer && !book'), 'align': 'center', 'gap': e('roomy ? 8 : 4'),
-            'children': children}
-
-
-def bookVolume():
-    """A book's volume: a flat bar as wide as the band, along its lower edge, with minus over its left
-    end and plus over its right, as far from the edge as each other. Each takes a step of two
-    percent, as the bar does. The bar is 24 high where the controls are large and 16 where they are
-    small. The mute stands in the row of the controls above, see transport."""
+def volumeFoot():
+    """The volume at the foot of the band: a flat bar as wide as the band, on its lower edge, with
+    minus over its left end and plus over its right, as far from the edge as each other. Each takes a
+    step of two percent, as the bar does. The bar is 24 high where the controls are large and 16 where
+    they are small. The mute stands in the row of the controls above, see transport."""
     high = e('roomy ? 24 : 16')
     bar = volumeBar(high, radius=0)
     del bar['flex']
@@ -573,57 +560,69 @@ def bookVolume():
         return {'type': 'box', 'padding': e('roomy ? 4 : 2'), 'position': where,
                 'tap': link('volume', e(f'clamp(round((vol {symbol} 0.02) * 100), 0, 100)')),
                 'child': icon(name, e('roomy ? 16 : 12'), e("data.album.bg ?? '#2A2019'"))}
-    return {'type': 'stack', 'visible': e('hasPlayer && book'), 'height': high, 'children': [
+    return {'type': 'stack', 'visible': e('hasPlayer'), 'height': high, 'children': [
         dict(bar, position=EVERYWHERE),
         step('-', 'mdi:minus', {'left': 0, 'top': 0}),
         step('+', 'mdi:plus', {'right': 0, 'top': 0}),
     ]}
 
 
-def card():
-    """The item that is out, where its spine stood, as tall as the spines: its cover, and under it a
-    band in the item's colors that says where it comes from and holds the controls. The item is
-    unfolds from the width of the spine it came out of. A tap on the cover plays the item from the
-    start. Without artwork there is the first letter in the item's colors."""
-    return {'type': 'box', 'width': e('opening ? (data.album.w ?? 1) * spineW : coverW'), 'animate': 450,
-            'fill': e("data.album.bg ?? '#2A2019'"),
+def band():
+    """What lies under a cover or under a cassette, in the item's colors: where the item comes from,
+    where it says so, then air, the controls and the volume bar on its lower edge. It comes with the
+    tracks while the item unfolds."""
+    return {'type': 'box', 'height': e('bandH'), 'padding': e('roomy ? [6, 0, 0, 0] : [2, 0, 0, 0]'),
+            'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
+            'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
+                # A cassette says where it comes from on its label, and a book does not say it.
+                {'type': 'box', 'visible': e("label != '' && !book && !cassette"),
+                 'padding': e('roomy ? [0, 18] : [0, 10]'), 'child': badge()},
+                {'type': 'spacer'}, transport(), volumeFoot(),
+            ]}}
+
+
+def cover():
+    """The cover of the item that is out, as large as the item is tall over its band. A tap on it
+    plays the item from the start. Without artwork there is the first letter in the item's colors."""
+    return {'type': 'stack', 'flex': 1, 'visible': e('!cassette'), 'align': 'center', 'tap': link('play'),
+            'children': [
+                {'type': 'image', 'position': EVERYWHERE, 'visible': e('data.album.img != null'),
+                 'src': e('data.album.img'), 'fit': 'cover'},
+                {'type': 'text', 'visible': e('data.album.img == null'),
+                 'text': e("slice(upper(data.album.name ?? ''), 0, 1)"),
+                 'size': e('coverW / 2.2'), 'weight': 'bold',
+                 'color': e("data.album.fg ?? '#8C7462'")},
+            ]}
+
+
+def item():
+    """The item that is out, where its spine stood, as tall as the spines, in the item's colors: its
+    cover or its cassette, and under it the band. It unfolds from the width of the spine it came out
+    of. A cassette stands on a card a little lighter than the playlist's own color: one block from
+    the top of the shelf to the bottom, with no stage showing around the cassette. The band comes
+    with the tracks while the item unfolds."""
+    return {'type': 'box', 'width': e('opening ? (data.album.w ?? 1) * spineW : (cassette ? cassetteW : coverW)'),
+            'animate': 450,
+            'fill': e("cassette ? mix(data.album.bg ?? panel, '#FFFFFF', 0.24) : (data.album.bg ?? '#2A2019')"),
             'child': {'type': 'column', 'align': 'stretch', 'children': [
-                {'type': 'stack', 'flex': 1, 'align': 'center', 'tap': link('play'), 'children': [
-                    {'type': 'image', 'position': EVERYWHERE, 'visible': e('data.album.img != null'),
-                     'src': e('data.album.img'), 'fit': 'cover'},
-                    {'type': 'text', 'visible': e('data.album.img == null'),
-                     'text': e("slice(upper(data.album.name ?? ''), 0, 1)"),
-                     'size': e('coverW / 2.2'), 'weight': 'bold',
-                     'color': e("data.album.fg ?? '#8C7462'")},
-                ]},
-                # The band comes with the tracks while the cover unfolds. An album's and a radio
-                # station's fills from the top: where the item comes from, the controls, the volume.
-                # A book's holds its controls, with their mute over their left, above its volume bar,
-                # which is as wide as the band and lies on its lower edge.
-                {'type': 'box', 'height': e('bandH'),
-                 'padding': e('roomy ? (book ? [6, 0, 0, 0] : [10, 18]) : (book ? [2, 0, 0, 0] : [4, 10])'),
-                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
-                 'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
-                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(), volume(), bookVolume(),
-                 ]}},
+                cover(), cassette(), band(),
             ]}}
 
 
 def cassette():
     """A playlist that is out, where its spine stood, as a cassette: a label that names the playlist
-    over a band in its color, a window with two reels, and four keys. While the playlist plays the
-    hubs turn, the one with less tape faster, and the tape winds from the left reel to the right one
-    as the playlist goes on; put back, it winds back to its start. The cassette unfolds from the
-    width of its spine as a cover does. The cassette stands on a card as tall as the shelf, in the
-    playlist's color, with a hairline and mute and the volume at its foot. The drawing is Music
-    Shelf's own, after the idea of a cassette. Where the playlist comes from a service, its cover
-    stands at the left of the label, as the picture on the paper in a cassette's case. The name on
-    the label is in a handwriting for a playlist of a person's own, and in print for one of a
-    service."""
+    over a band in its color, and a window with two reels. While the playlist plays the hubs turn,
+    the one with less tape faster, and the tape winds from the left reel to the right one as the
+    playlist goes on; put back, it winds back to its start. The cassette unfolds from the width of
+    its spine as a cover does, and hangs in the middle of the room above the band that every item
+    has. The drawing is Music Shelf's own, after the idea of a cassette. Where the playlist comes
+    from a service, its cover stands at the left of the label, as the picture on the paper in a
+    cassette's case. The name on the label is in a handwriting for a playlist of a person's own, and
+    in print for one of a service."""
     wide, high = 420, 268
     ink = '#1D1B18'
     fg = e("data.album.fg ?? '#17120f'")
-    band = e("data.album.bg ?? '" + ACCENT + "'")
+    stripe = e("data.album.bg ?? '" + ACCENT + "'")
     accent = e("data.album.ac ?? '" + ACCENT + "'")
     name = '(data.album.name ?? "")'
     ops = [
@@ -665,13 +664,13 @@ def cassette():
              'text': e("len(caption) > (cover ? 37 : 46) ? slice(caption, 0, cover ? 36 : 45) + '\u2026' : caption"),
              'size': e('len(caption) > (cover ? 32 : 40) ? 12 : 13.5')}]},
         {'type': 'line', 'x1': e('textX'), 'y1': 84, 'x2': wide - 30, 'y2': 84, 'stroke': '#C9C2B2', 'width': 1},
-        {'type': 'rect', 'x': 16, 'y': 85, 'w': wide - 32, 'h': 80, 'fill': band},
+        {'type': 'rect', 'x': 16, 'y': 85, 'w': wide - 32, 'h': 80, 'fill': stripe},
         {'type': 'text', 'x': 44, 'y': 125, 'text': 'A', 'size': 26, 'weight': 'semibold', 'align': 'center',
          'baseline': 'middle', 'fill': fg},
         # The foot of the label: the way the tape runs, and how long it is.
         {'type': 'text', 'x': 30, 'y': 186, 'baseline': 'middle', 'size': 6.5, 'weight': 'medium',
          'fill': '#2A2622', 'text': 'MUSIC ASSISTANT \u00b7 STEREO'},
-        {'type': 'path', 'd': 'M196 180H210V175L220 185.5L210 196V191H196Z', 'fill': band},
+        {'type': 'path', 'd': 'M196 180H210V175L220 185.5L210 196V191H196Z', 'fill': stripe},
         {'type': 'text', 'x': 360, 'y': 187, 'text': 'C', 'size': 20, 'weight': 'bold', 'align': 'end',
          'baseline': 'middle', 'fill': accent},
         {'type': 'text', 'x': 366, 'y': 187, 'text': e('tapeLen'), 'size': 20, 'baseline': 'middle', 'fill': ink},
@@ -694,30 +693,8 @@ def cassette():
             {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 5.5, 'fill': '#4A3B2C'},
             {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 2, 'fill': '#1D1916'}]},
     ]
-
-    # The keys: previous, play or pause, next, shuffle. Without a player they are dimmed.
-    def key(at, symbol, command):
-        cx = 105 + at * 70
-        colour = e(f"shuffled ? ({accent[1:]}) : '#F4EFE6'") if command == 'shuffle' else '#F4EFE6'
-        return [
-            {'type': 'circle', 'cx': cx, 'cy': 228, 'r': 24, 'fill': '#1B1613', 'stroke': '#4E443E', 'width': 1.5},
-            {'type': 'icon', 'cx': cx, 'cy': 228, 'size': 26, 'icon': symbol, 'fill': colour,
-             'opacity': e('hasPlayer ? 1 : 0.35')},
-            # More to tap than the key: a finger is wider than a key on a short shelf.
-            {'type': 'hit', 'cx': cx, 'cy': 228, 'r': 32, 'visible': e('hasPlayer'), 'tap': link(command)},
-        ]
-
-    for at, (symbol, command) in enumerate([('mdi:skip-previous', 'previous'),
-                                            (e("playing ? 'mdi:pause' : 'mdi:play'"), 'pause'),
-                                            ('mdi:skip-next', 'next'), ('mdi:shuffle', 'shuffle')]):
-        ops += key(at, symbol, command)
-    return {'type': 'box', 'width': e('opening ? spineW : cassetteW'), 'animate': 450,
-            # The cassette stands on a card as tall as the shelf, a little lighter than the playlist's
-            # own color: one block from the top of the shelf to the bottom, with no stage showing
-            # around the cassette.
-            'fill': e("mix(data.album.bg ?? panel, '#FFFFFF', 0.24)"),
-            'child': {'type': 'column', 'align': 'stretch', 'children': [
-                {'type': 'spacer'},
+    return {'type': 'column', 'flex': 1, 'visible': e('cassette'), 'align': 'stretch', 'children': [
+        {'type': 'spacer'},
                 # The drawing, and over its label the cover of a playlist from a service. Only a stack
                 # stands one over the other. unfolded is how wide the cassette is while it unfolds,
                 # and textX where the lines of the label start.
@@ -745,16 +722,9 @@ def cassette():
                                'radius': e('unfolded * 4 / 420'), 'clip': True,
                                'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}}},
                 ]},
-                # The cassette hangs in the middle of the room above the volume, as far from the
-                # hairline as from the top of the card.
-                {'type': 'spacer'},
-                # A hairline, and under it mute and the volume at the foot of the card. They come
-                # while the cassette unfolds.
-                {'type': 'box', 'height': 1, 'fill': c('rule'), 'margin': e('[0, compact ? 16 : 26]'),
-                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350},
-                {'type': 'box', 'padding': e('compact ? [4, 14, 8, 14] : [6, 26, 14, 26]'),
-                 'opacity': e('opening ? 0 : 0.99'), 'animate': 350, 'child': volume(False)},
-            ]}}
+        # The cassette hangs in the middle of the room above the band.
+        {'type': 'spacer'},
+    ]}
 
 
 def reel(cx, pack, turn):
@@ -952,22 +922,24 @@ def build():
             # An audiobook is a book: its cover is higher than wide, two to three, as a paperback's is,
             # so that the chapters beside it keep their room.
             'book': e("out && data.album.tab == 'audiobooks'"),
-            # The band under the cover holds three rows: where the item comes from, the playback
-            # controls and the volume. It is three tenths of the item where that is room for them,
-            # and what they take where it is not: on a tall shelf stand the large controls, which
-            # take more than three tenths of it. A book's names no service and has no shuffle: its
-            # band is only as tall as its controls and the volume at its foot take, a little air
-            # above them, which leaves more of the item to its cover. The cover is what is left, a
-            # little wider than tall, as the room beside the spines allows.
+            # A playlist that is out is a cassette.
+            'cassette': e("out && data.album.tab == 'playlists'"),
+            # The band under the cover, and under the cassette: where the item comes from, air, the
+            # playback controls and the volume bar on its lower edge. It is only as tall as they take,
+            # with a little air above the controls, which leaves most of the item to its cover. The
+            # cover is what is left, nearly square, as an album's is, and as wide as it was when the
+            # band was taller, so that the tracks beside it keep their room.
             # The controls in the band are large where the item is tall enough for them: from 344,
             # which is twice what they take. On a shorter shelf they are the small ones, whatever
             # the screen's class says.
             'roomy': e('!compact && tall >= 344'),
-            # A book's band, from the top: the padding, air, a gap, the controls, a gap, the bar.
-            # Roomy that is 6 + 6 + 10 + 68 + 10 + 24, compact 2 + 4 + 2 + 32 + 2 + 16.
-            'bandH': e('book ? min(roomy ? 124 : 58, round(tall * 0.5))'
-                       ' : clamp(max(round(tall * 0.3), roomy ? 172 : 82), 0, round(tall * 0.5))'),
-            'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.116))'),
+            # The band from the top: the padding, air, a gap, the controls, a gap, the bar. Where the
+            # band says where the item comes from, that line and another gap come first. Roomy that is
+            # 6 + 11 + 10 + 68 + 10 + 24 with air, compact 2 + 3 + 2 + 32 + 2 + 16, and the line takes
+            # 17 and 13.
+            'bandH': e('(book || cassette) ? min(roomy ? 124 : 58, round(tall * 0.5))'
+                       ' : min(roomy ? 146 : 72, round(tall * 0.5))'),
+            'coverW': e('round((tall - bandH) * (book ? 0.68 : 1.04))'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),
@@ -1009,10 +981,9 @@ def build():
                        " : contains(src, 'tunein') || contains(src, 'radio') ? 'Radio'"
                        " : (data.album.badge ?? '')"),
             'dot': e(f"find(data.album.sv ?? ['{OTHER}'], x => true)"),
-            # A playlist that is out is a cassette. It is as wide as the shelf is tall allows, and on a
-            # tall shelf, where that would take most of the screen, a little narrower.
-            'cassette': e("out && data.album.tab == 'playlists'"),
-            'cassetteW': e('round(tall * (compact ? 1.18 : 0.86))'),
+            # The cassette is as wide as the shelf is tall allows, less what the band under it takes,
+            # and on a tall shelf, where that would take most of the screen, a little narrower.
+            'cassetteW': e('round(tall * (compact ? 1.02 : 0.86))'),
             # Where the tape of the cassette stands: the tracks before the one that plays, as the plugin
             # counted them, and how far that track has got. Half a tape where the length is not known,
             # and the start where the playlist is put back or plays no longer.

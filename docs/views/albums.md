@@ -64,10 +64,12 @@ goes on where the album was paused. While the album plays already, nothing is st
 Tap the cover to play the album from its first track. An album without artwork shows its first
 letter instead.
 
-Under the cover lies a band in the album's colours with three rows. The first names the service
-that plays the album and the best quality of its copies, such as **FLAC 24/96** or **MP3 320**. The
-second holds previous, play or pause, and next. The third holds mute, the volume and shuffle. On a
-tall shelf the controls are large; on a short screen, as on an Echo Show 5, they are small.
+Under the cover lies a band in the album's colours, as under every item that is out. At its top it
+names the service that plays the album and the best quality of its copies, such as **FLAC 24/96**
+or **MP3 320**. Mute stands at the left of the row with previous, play or pause and next, which are
+in the middle, and shuffle at its right. Under them lies the volume bar, as wide as the band, on
+its lower edge, with **−** over its left end and **+** over its right, each a step of two percent.
+On a tall shelf the controls are large; on a short screen, as on an Echo Show 5, they are small.
 
 To the right of the cover stand the album's name and its artist, the year, the number of tracks and
 how long they take together, the **SHELF** pill, the progress bar and the track list.
@@ -82,7 +84,7 @@ how long they take together, the **SHELF** pill, the progress bar and the track 
 | Previous, Next | Skip to the previous or the next track of the album. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the album plays. Goes on while the album is paused. Starts the album when the player plays something else or nothing. |
 | Mute | Mutes the player, or unmutes it. |
-| Volume | The volume of the player, in steps of two percent. |
+| Volume | The volume of the player, in steps of two percent. **−** and **+** on the bar take one step. |
 | Shuffle | Turns the shuffle of the player's queue on or off. On, while the album plays, the track list stands in the order of the queue and is numbered as the queue plays it. |
 | Progress bar | Jumps to that point of the track. It shows while the player plays the album. |
 | SHELF | Stops the album and puts it back. Held, it puts the album back and the music goes on. |
