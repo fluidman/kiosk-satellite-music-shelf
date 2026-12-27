@@ -42,8 +42,8 @@ started.
 Under the cover lies a band in the book's colours, only as tall as its controls take, which leaves
 most of the book to its cover. Mute stands at the left of the row with previous, play or pause and
 next, which are in the middle. Under them lies the volume bar, as wide as the band, on its lower
-edge, with a small speaker symbol over its left end. A book has no shuffle, and its band names no
-service, as an album's does.
+edge, with **−** over its left end and **+** over its right, each a step of two percent. A book has
+no shuffle, and its band names no service, as an album's does.
 
 To the right of the cover stand the book's title and its author, the year, who reads it, how many
 chapters the book has and how long they take together, the **SHELF** pill, the progress bar and the
@@ -60,7 +60,7 @@ chapters.
 | Previous, Next | Next goes to the start of the chapter after the one that plays. Previous goes back to the start of the chapter that plays, or to the chapter before it where that began less than five seconds ago. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the book plays. Goes on where it was paused. Starts the book where it was left when the player plays something else or nothing. |
 | Mute | Mutes the player, or unmutes it. |
-| Volume | The volume of the player, in steps of two percent. |
+| Volume | The volume of the player, in steps of two percent. **−** and **+** on the bar take one step. |
 | Progress bar | Jumps to that point of the chapter. It shows while the player plays the book. |
 | SHELF | Stops the book and puts it back. Held, it puts the book back and the reading goes on. |
 
