@@ -60,10 +60,10 @@ back, the tape winds back to its start.
 
 ### The controls
 
-Under the cassette lies the band that every item has: mute at the left of the row with previous,
-play or pause and next, which are in the middle, and shuffle at its right. Under them lies the
-volume bar, as wide as the card, on its lower edge, with **−** over its left end and **+** over its
-right, each a step of two percent.
+The cassette hangs in the room, with the stage above it, right above the band that every item has:
+mute at the left of the row with previous, play or pause and next, which are in the middle, and
+shuffle at its right. Under them lies the volume bar, as wide as the band, on its lower edge, with
+**−** over its left end and **+** over its right, each a step of two percent.
 
 | Control | What it does |
 | --- | --- |

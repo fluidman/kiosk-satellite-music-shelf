@@ -570,8 +570,10 @@ def volumeFoot():
 def band():
     """What lies under a cover or under a cassette, in the item's colors: where the item comes from,
     where it says so, then air, the controls and the volume bar on its lower edge. It comes with the
-    tracks while the item unfolds."""
+    tracks while the item unfolds. It carries the item's ground itself, so that a cassette, which
+    hangs in the room above it, needs no card around it."""
     return {'type': 'box', 'height': e('bandH'), 'padding': e('roomy ? [6, 0, 0, 0] : [2, 0, 0, 0]'),
+            'fill': e("cassette ? mix(data.album.bg ?? panel, '#FFFFFF', 0.24) : (data.album.bg ?? '#2A2019')"),
             'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
             'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
                 # A cassette says where it comes from on its label, and a book does not say it.
@@ -596,14 +598,14 @@ def cover():
 
 
 def item():
-    """The item that is out, where its spine stood, as tall as the spines, in the item's colors: its
-    cover or its cassette, and under it the band. It unfolds from the width of the spine it came out
-    of. A cassette stands on a card a little lighter than the playlist's own color: one block from
-    the top of the shelf to the bottom, with no stage showing around the cassette. The band comes
-    with the tracks while the item unfolds."""
+    """The item that is out, where its spine stood, as tall as the spines: its cover or its cassette,
+    and under it the band. It unfolds from the width of the spine it came out of. A cover lies on
+    the item's ground from the top of the shelf to the bottom; a cassette hangs in the room above
+    the band, which carries its ground, a little lighter than the playlist's own color. The band
+    comes with the tracks while the item unfolds."""
     return {'type': 'box', 'width': e('opening ? (data.album.w ?? 1) * spineW : (cassette ? cassetteW : coverW)'),
             'animate': 450,
-            'fill': e("cassette ? mix(data.album.bg ?? panel, '#FFFFFF', 0.24) : (data.album.bg ?? '#2A2019')"),
+            'fill': e("cassette ? 'rgba(0, 0, 0, 0)' : (data.album.bg ?? '#2A2019')"),
             'child': {'type': 'column', 'align': 'stretch', 'children': [
                 cover(), cassette(), band(),
             ]}}
@@ -614,11 +616,11 @@ def cassette():
     over a band in its color, and a window with two reels. While the playlist plays the hubs turn,
     the one with less tape faster, and the tape winds from the left reel to the right one as the
     playlist goes on; put back, it winds back to its start. The cassette unfolds from the width of
-    its spine as a cover does, and hangs in the middle of the room above the band that every item
-    has. The drawing is Music Shelf's own, after the idea of a cassette. Where the playlist comes
-    from a service, its cover stands at the left of the label, as the picture on the paper in a
-    cassette's case. The name on the label is in a handwriting for a playlist of a person's own, and
-    in print for one of a service."""
+    its spine as a cover does, and hangs in the room right above the band that every item has. The
+    drawing is Music Shelf's own, after the idea of a cassette. Where the playlist comes from a
+    service, its cover stands at the left of the label, as the picture on the paper in a cassette's
+    case. The name on the label is in a handwriting for a playlist of a person's own, and in print
+    for one of a service."""
     wide, high = 420, 268
     ink = '#1D1B18'
     fg = e("data.album.fg ?? '#17120f'")
@@ -694,6 +696,7 @@ def cassette():
             {'type': 'circle', 'cx': e('hole'), 'cy': 228, 'r': 2, 'fill': '#1D1916'}]},
     ]
     return {'type': 'column', 'flex': 1, 'visible': e('cassette'), 'align': 'stretch', 'children': [
+        # The room above the cassette: it hangs right above the band.
         {'type': 'spacer'},
                 # The drawing, and over its label the cover of a playlist from a service. Only a stack
                 # stands one over the other. unfolded is how wide the cassette is while it unfolds,
@@ -722,8 +725,6 @@ def cassette():
                                'radius': e('unfolded * 4 / 420'), 'clip': True,
                                'child': {'type': 'image', 'src': e('data.album.img'), 'fit': 'cover'}}},
                 ]},
-        # The cassette hangs in the middle of the room above the band.
-        {'type': 'spacer'},
     ]}
 
 
