@@ -130,11 +130,11 @@ def pill(text, tap, **extra):
                       'spacing': 1.5, 'color': c('ink'), 'max_lines': 1}}
 
 
-def button(symbol, size, color, tap, pad=6):
+def button(symbol, size, color, tap, pad=6, **extra):
     """A symbol to tap, without a frame around it. It stands in the band under the cover, so it is
     large where the item leaves room for the large controls, and small otherwise."""
     return {'type': 'box', 'padding': e(f'roomy ? {pad + 6} : {pad}'), 'align': 'center', 'tap': tap,
-            'child': icon(symbol, size, color)}
+            'child': icon(symbol, size, color), **extra}
 
 
 def label(field, short, tall, height='box.h'):
@@ -489,8 +489,8 @@ def chooser():
 
 def badge():
     """Which service plays the item: its color and its name, with the best copy's quality. It stands
-    on the band under the cover."""
-    return {'type': 'row', 'visible': e("label != ''"), 'align': 'center', 'gap': 7, 'children': [
+    on the band under the cover, but not under a book's."""
+    return {'type': 'row', 'visible': e("label != '' && !book"), 'align': 'center', 'gap': 7, 'children': [
                 {'type': 'box', 'width': 8, 'height': 8, 'radius': 999, 'fill': e('dot')},
                 {'type': 'text', 'text': e("upper(label + (data.album.q != null ? '  \u00b7  ' + data.album.q : ''))"),
                  'size': e('roomy ? 12 : 10'), 'weight': 'medium', 'spacing': 1.2,
@@ -515,7 +515,8 @@ def transport():
 def volume(shuffle=True):
     """The volume between its mute at the left and shuffle at its right, both the same size and the
     same way from the slider, under the playback controls. Every touch tells the plugin. Under a
-    cassette, whose key shuffle is, the volume ends at its slider."""
+    cassette, whose key shuffle is, the volume ends at its slider, and so it does under a book,
+    whose chapters have an order of their own."""
     size = e('roomy ? 24 : 16')
     children = [
         button(e("silenced ? 'mdi:volume-off' : vol > 0.5 ? 'mdi:volume-high'"
@@ -529,7 +530,7 @@ def volume(shuffle=True):
         # Shuffle. With it on, the list shows the order the queue plays.
         children.append(button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), size,
                                e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
-                               link('shuffle'), pad=2))
+                               link('shuffle'), pad=2, visible=e('!book')))
     return {'type': 'row', 'visible': e('hasPlayer'), 'align': 'center', 'gap': e('roomy ? 8 : 4'),
             'children': children}
 
@@ -550,11 +551,16 @@ def card():
                      'size': e('coverW / 2.2'), 'weight': 'bold',
                      'color': e("data.album.fg ?? '#8C7462'")},
                 ]},
-                # The band comes with the tracks while the cover unfolds.
-                {'type': 'box', 'height': e('bandH'), 'padding': e('roomy ? [10, 18] : [4, 10]'),
+                # The band comes with the tracks while the cover unfolds. An album's and a radio
+                # station's fills from the top: where the item comes from, the controls, the volume.
+                # A book's names no service and has no shuffle, so its controls stand in the middle
+                # of it and the volume lies at its foot.
+                {'type': 'box', 'height': e('bandH'),
+                 'padding': e('roomy ? (book ? [10, 18, 0, 18] : [10, 18]) : (book ? [4, 10, 0, 10] : [4, 10])'),
                  'opacity': e('opening ? 0 : 0.99'), 'animate': 350,
                  'child': {'type': 'column', 'align': 'stretch', 'gap': e('roomy ? 10 : 2'), 'children': [
-                     badge(), transport(), volume(),
+                     badge(), {'type': 'spacer', 'visible': e('book')}, transport(),
+                     {'type': 'spacer', 'visible': e('book')}, volume(),
                  ]}},
             ]}}
 
@@ -900,7 +906,8 @@ def build():
             'tall': e("min(data.album != null && data.album.h > 0 ? data.album.h : (compact ? 280 : 520),"
                       " compact ? 440 : 640)"),
             # The band under the cover holds three rows: where the item comes from, the playback
-            # controls and the volume. It is three tenths of the item where that is room for them,
+            # controls and the volume. A book's stands as tall with less in it: its controls and the
+            # volume at its foot. It is three tenths of the item where that is room for them,
             # and what they take where it is not: on a tall shelf stand the large controls, which
             # take more than three tenths of it. The cover is what is left, a little wider than tall,
             # as the room beside the spines allows.
