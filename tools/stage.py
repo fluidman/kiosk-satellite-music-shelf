@@ -290,7 +290,7 @@ def coverTile():
                       'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
                                 'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
                      {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
-                      'fill': 'rgba(0, 0, 0, .45)',
+                      'fill': 'rgba(0,0,0,.45)',
                       'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
                                 'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
                      {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
@@ -360,15 +360,21 @@ def opened():
 
 
 def showsAfter():
-    """The podcasts after the one that is out, as covers in a row that scrolls. A tap pulls one of
-    them out instead."""
+    """The podcasts after the one that is out, as covers in a row that scrolls: as tall as the cover
+    of the one that is out, and higher than wide, as on the shelf. A tap pulls one of them out
+    instead."""
     return {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'visible': e('show'),
+            'align': 'start',
             'children': [{'type': 'repeat', 'items': e('after'), 'direction': 'row', 'template': {
-                'type': 'box', 'width': e('coverSide'), 'height': e('coverSide'), 'radius': 10, 'clip': True,
+                'type': 'box', 'width': e('sideW'), 'height': e('coverSide'), 'radius': 10, 'clip': True,
                 'margin': [0, 4], 'fill': e('item.bg'),
                 'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)")),
                 'child': {'type': 'stack', 'children': [
                     {'type': 'image', 'position': EVERYWHERE, 'src': e('item.img'), 'fit': 'cover'},
+                    {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
+                     'fill': 'rgba(0,0,0,.45)',
+                     'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
+                               'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
                     {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
                      'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
                      'child': {'type': 'text', 'text': e("item.eps + ' EPS'"),
@@ -898,13 +904,11 @@ def readings():
                 {'type': 'box', 'padding': [2, 6, 2, 14], 'fill': c('reading'),
                  'child': {'type': 'text', 'size': 10, 'color': c('live'), 'max_lines': 2,
                            'text': e("'layout ' + str(view.layout) + '  inset ' + str(view.headerInset)"
-                                     " + '  start ' + str(start) + '  window ' + str(window)"
-                                     " + '  list ' + str(len(list)) + '  shown ' + str(len(shown))"
+                                     " + '  start ' + str(start) + '  list ' + str(len(list))"
                                      " + '  i ' + str(ai) + '  cover ' + str(coverW) + '  band ' + str(bandH)"
-                                     " + '  shelf ' + str(shelfH) + ' ' + str(tileW)"
+                                     " + '  shelf ' + str(shelfH)"
                                      " + '  here ' + str(here) + '  last ' + (data.library.last ?? '')"
                                      " + '  at ' + (data.library.at ?? '')"
-                                     " + '  cassette ' + str(cassette) + ' ' + str(cassetteW)"
                                      " + '  side ' + str(round(side * 100))"
                                      " + '  rows ' + str(len(rows)) + ' ' + str(round(rowsWide)) + '/' + str(rowRoom)")}},
             ]}
@@ -1044,8 +1048,10 @@ def build():
                        ' : min(roomy ? 146 : 72, round(tall * 0.5))'),
             # The cover of a podcast is square, as its artwork is, and takes the height over the band.
             'coverW': e('round((tall - bandH) * (show ? 1 : book ? 0.68 : 1.04))'),
-            # The covers of the other podcasts that stand beside the episodes.
-            'coverSide': e('round(tall * 0.45)'),
+            # The covers of the other podcasts that stand beside the episodes: as tall as the cover
+            # of the one that is out, and three quarters as wide.
+            'coverSide': e('tall - bandH'),
+            'sideW': e('round(coverSide * 0.75)'),
             # The covers on the shelf stand as magazines, three quarters as wide as tall. How tall the
             # shelf is, in the view's pixels, says the plugin, as a tap on the shelf told it; before
             # that, the same guess as for an item that is out. A cover is four fifths of the shelf,
