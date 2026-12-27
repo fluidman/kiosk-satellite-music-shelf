@@ -30,8 +30,11 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   book starts in the row as `at`.
 - Podcasts are a fifth kind, read with `music/podcasts/library_items`, 50 per page. Their covers
   stand in a `repeat`, not in a drawing, for a drawing cannot show a picture from the network, with
-  a drawing over them that takes the taps, as the spines do. A first tap makes a cover stand out for
-  six seconds, a tap on it again pulls the podcast out. The episodes come with
+  a drawing over them that takes the taps, as the spines do. A tap pulls the podcast out and says
+  how tall the shelf is, which the plugin keeps in its data directory, for the covers are as wide as
+  the shelf is tall. Each cover reaches a little over the one before it: the tile is narrower than
+  its cover, which stands in a row and is drawn beyond it, for a row does not cut, while a stack
+  does. The same tiles stand beside the episodes. The episodes come with
   `music/podcasts/podcast_episodes`, forty at a time, for an episode carries its show notes, which
   makes an answer heavy. A server that names the command `music/podcasts/episodes` is asked that way
   after one refusal. The next episode to hear is asked for on its own, the oldest that was not
@@ -58,7 +61,7 @@ The plugin is small: one Java class, one Python script and the JSON template it 
 
 ```sh
 python tools/stage.py    # after a change to the stage
-python tools/test.py     # the manifest, the sources, 179 checks of the plugin, the templates, a built package
+python tools/test.py     # the manifest, the sources, 177 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip and its .sha256
 ```
 

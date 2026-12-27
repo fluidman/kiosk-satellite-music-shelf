@@ -28,8 +28,8 @@ with its tracks and the player controls next to it.
   reels turn and the tape winds from one reel to the other.
 - An audiobook goes on where you left it. It stands on the shelf as a book, as tall and as wide as
   its own, and opens with its cover and its chapters.
-- A podcast stands on the shelf as its cover. Tap it and it stands out, tap it again and it opens
-  with its episodes, and the next one to hear plays.
+- A podcast stands on the shelf as its cover, a little under the one to its right. Tap it and it
+  opens with its episodes, and the next one to hear plays.
 - Hold a track to play it next or to add it to the end of the queue.
 - **SHELF** puts the item back and stops the music. Hold it to put the item back and keep playing.
 - Dark or light look, or whatever the kiosk is set to.
@@ -100,7 +100,7 @@ has. It sends nothing anywhere else and never sees the Music Assistant token.
 
 ```sh
 python tools/stage.py    # rewrite the templates after a change to the stage
-python tools/test.py     # compile, 179 checks of the plugin, the templates, a built package
+python tools/test.py     # compile, 177 checks of the plugin, the templates, a built package
 python tools/build.py    # dist/music-shelf-<version>.zip
 ```
 

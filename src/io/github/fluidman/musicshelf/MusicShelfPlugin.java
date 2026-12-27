@@ -171,8 +171,6 @@ public final class MusicShelfPlugin implements KioskPlugin {
      * where the track that plays is in the playlist.
      */
     private static final long TAPE_MS = 4000L;
-    /** A cover on the podcast shelf that was tapped stands out until it is tapped again, or this long passed. */
-    private static final long PICK_MS = 6000L;
     /** How many episodes the player's queue takes from the one that starts, on to the newest. */
     private static final int SHOW_QUEUE = 20;
     /**
@@ -336,11 +334,6 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private boolean played;
     /** Counts the items pulled out, so a late answer never lands on another one. */
     private int opened;
-    /**
-     * The podcast whose cover was tapped on the shelf and stands out. Null when none does.
-     */
-    private String picked;
-    private ScheduledFuture<?> unpicks;
 
     /** How tall the shelf was said to be, from the plugin's storage. Zero where that says nothing. */
     private long keptShelf() {
@@ -535,9 +528,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     /**
      * press/&lt;button&gt; runs a button of the shelf: refresh, play, track/&lt;number&gt;, hold/&lt;number&gt;,
      * cancel, playnext/&lt;number&gt;, append/&lt;number&gt;, previous, next, mute, volume/&lt;percent&gt;,
-     * seek/&lt;seconds&gt;, shuffle, more, back, pick and rows. Each does what its name says; more and back turn
-     * the page of the track list, pick is a tap on a cover of the podcast shelf, and rows opens and
-     * closes the list of the rows.
+     * seek/&lt;seconds&gt;, shuffle, more, back and rows. Each does what its name says; more and back turn
+     * the page of the track list, and rows opens and closes the list of the rows.
      */
     private void press(List<String> args) {
         if (args.isEmpty()) return;
@@ -545,9 +537,6 @@ public final class MusicShelfPlugin implements KioskPlugin {
         switch (args.get(0)) {
             case "refresh":
                 load();
-                break;
-            case "pick":
-                pick(rest);
                 break;
             case "play":
                 // A tap on the cover: the item from its start. An audiobook goes on where it was left
@@ -1364,48 +1353,6 @@ public final class MusicShelfPlugin implements KioskPlugin {
         readTracks(out, ticket);
         // A radio station is only shown: it plays when one of its tracks is tapped.
         if (!"radios".equals(row)) cassette(out, ticket);
-    }
-
-    /**
-     * press/pick/&lt;place&gt;/&lt;height&gt;: a cover on the shelf of the podcasts was tapped, where the place
-     * is where it stands in the page that shows and the height is how tall the shelf is. The first
-     * tap makes it stand out. The tap on the cover that stands out opens it, as its spine would.
-     */
-    private void pick(List<String> args) {
-        if (host == null || args.isEmpty() || !"podcasts".equals(tab)) return;
-        if (args.size() > 1) rememberShelf(whole(args.get(1)));
-        List<Map<String, Object>> items = shelf.get("podcasts");
-        int place = (int) whole(args.get(0));
-        int real = from + place - (from > 0 ? 1 : 0);
-        if (place < 0 || real < from || real >= items.size()) return;
-        if (items.get(real).containsKey("more") || items.get(real).containsKey("back")) {
-            turn("podcasts", items.get(real).containsKey("more"));
-            return;
-        }
-        String uri = text(items.get(real).get("uri"));
-        if (uri.isEmpty()) return;
-        if (uri.equals(picked)) {
-            pullOut(Arrays.asList("podcasts", args.get(0), args.size() > 1 ? args.get(1) : ""));
-            return;
-        }
-        mark(uri);
-        publishLibrary(loading);
-    }
-
-    /** The cover of that podcast stands out until it is tapped again, or a while passed. Null picks none. */
-    private void mark(String uri) {
-        if (unpicks != null) unpicks.cancel(false);
-        unpicks = null;
-        picked = uri;
-        if (uri == null || timer == null) return;
-        unpicks = timer.schedule(() -> unpick(uri), PICK_MS, TimeUnit.MILLISECONDS);
-    }
-
-    private synchronized void unpick(String uri) {
-        unpicks = null;
-        if (host == null || !uri.equals(picked)) return;
-        picked = null;
-        publishLibrary(loading);
     }
 
     /**
@@ -2389,11 +2336,8 @@ public final class MusicShelfPlugin implements KioskPlugin {
     private void shelve() {
         opened++;
         boolean wider = album != null && room < MAX_ITEMS;
-        // A cover that stood out does so no longer, which the shelf hears of here.
-        boolean stood = picked != null;
         album = null;
         played = false;
-        mark(null);
         if (closesAt != null) closesAt.cancel(false);
         closesAt = null;
         if (revealing != null) revealing.cancel(false);
@@ -2409,7 +2353,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
         queueUris.clear();
         queueDropped = false;
         tfrom = 0;
-        if (!wider && !stood) return;
+        if (!wider) return;
         room = MAX_ITEMS;
         // What was out goes first: then the page has all the room the host takes.
         publishAlbum();
@@ -2563,9 +2507,7 @@ public final class MusicShelfPlugin implements KioskPlugin {
                 data.put(kind, kind.equals(tab) ? page(tab) : new ArrayList<Map<String, Object>>());
             }
             data.put("tab", tab);
-            // The podcast whose cover stands out on the shelf, and how tall the shelf is, by which
-            // the covers stand as magazines.
-            if (picked != null) data.put("picked", picked);
+            // How tall the shelf is, by which the covers of the podcasts stand as magazines.
             if (shelfHeight > 0 && "podcasts".equals(tab)) data.put("h", Long.valueOf(shelfHeight));
             // The rows that have content, each with its name on the switch, and how many letters the
             // longest name has: the view makes the list of the rows as wide as that. The row that

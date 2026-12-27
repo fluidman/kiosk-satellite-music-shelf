@@ -1288,9 +1288,8 @@ public final class PlayHarness {
         plugin.execute("close", map());
         pause(300);
 
-        // The podcasts stand as their covers. A tap on a cover makes it stand out; the tap on the cover
-        // that stands out brings it out, as tall as the shelf is, and it plays with the next episode
-        // to hear.
+        // The podcasts stand as their covers. A tap on a cover brings it out, as tall as the shelf
+        // is, and it plays with the next episode to hear.
         plugin.configure(map("player", "media_player.kitchen", "order", "Artist", "closeAfter", 30, "server", "http://192.168.1.10:8095/"));
         pause(1100);
         ask("open", "podcasts");
@@ -1302,24 +1301,18 @@ public final class PlayHarness {
                   && Integer.valueOf(EPISODES).equals(item(shows, 0).get("eps"))
                   && "http://192.168.1.10:8095/imageproxy/show0?size=512&fmt=jpg".equals(item(shows, 0).get("img")),
               "a cover names the podcast, its publisher, how many episodes it has, and where its artwork is: " + item(shows, 0));
-        check(Integer.valueOf(EPISODES - 7).equals(item(shows, 7).get("eps")) && !library().containsKey("picked"),
-              "the last one has fewer episodes, and no cover stands out before one is tapped: " + item(shows, 7));
-        calls = host.maCalls.size();
-        ask("press", "pick", "2", "250");
-        check("library://podcast/2".equals(library().get("picked")) && !host.cards.containsKey("album") && host.maCalls.size() == calls
-                  && Long.valueOf(250).equals(library().get("h")),
-              "a tap on a cover makes it stand out, says how tall the shelf is, and asks for nothing: " + library().get("picked"));
-        ask("press", "pick", "0", "250");
-        check("library://podcast/0".equals(library().get("picked")), "a tap on another cover makes that one stand out: " + library().get("picked"));
+        check(Integer.valueOf(EPISODES - 7).equals(item(shows, 7).get("eps")),
+              "the last one has fewer episodes: " + item(shows, 7));
+        // A tap on a cover opens it at once, as its spine would, and says how tall the shelf is.
         host.entity = map("state", "idle", "attributes", map("active_queue", "RINCON_1"));
         calls = host.maCalls.size();
         host.services.clear();
-        ask("press", "pick", "0", "250");
+        ask("open", "podcasts", "0", "250");
         pause(1500);
         asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
         check("podcasts".equals(album().get("tab")) && "Show 0".equals(album().get("name")) && "Publisher 0".equals(album().get("sub"))
-                  && Long.valueOf(250).equals(album().get("h")) && !library().containsKey("picked"),
-              "the tap on the cover that stands out brings it out, as tall as the shelf is, and no cover stands out anymore: " + album());
+                  && Long.valueOf(250).equals(album().get("h")),
+              "a tap on a cover brings the podcast out at once, as tall as the shelf is: " + album());
         List<?> episodes = (List<?>) album().get("tracks");
         check(episodes.size() == EPISODES && "Episode 30".equals(item(episodes, 0).get("title"))
                   && "Episode 1".equals(item(episodes, EPISODES - 1).get("title")) && "30 episodes".equals(album().get("meta"))
@@ -1353,7 +1346,7 @@ public final class PlayHarness {
         check(host.maCalls.get(host.maCalls.size() - 1).endsWith("media=library://podcast_episode/p0_28, option=next}"),
               "an episode goes into the queue by itself: " + host.maCalls.get(host.maCalls.size() - 1));
         // A podcast that plays already is left alone. The player's entity names it as the series of the
-        // episode. It comes out as tall as the shelf is, which the tap on a cover said before.
+        // episode. It comes out as tall as the shelf is, as the tap before said.
         plugin.execute("close", map());
         pause(300);
         host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "Episode 26",

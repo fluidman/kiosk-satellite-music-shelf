@@ -24,6 +24,5 @@ link, a gesture or Home Assistant can run them.
   `track/<number>`, which plays from that track, from that chapter in an audiobook or from that
   episode in a podcast, `hold/<number>`,
   `cancel`, `playnext/<number>`, `append/<number>`, `previous`, `next`, `mute`, `volume/<0 to 100>`, `seek/<seconds>`, `shuffle`, `more` and `back`, which turn
-  the page of the track list, `pick/<place>/<height>`, which makes the podcast cover at that place of
-  the shelf stand out, and opens it when it stands out already, and `rows`, which opens and closes
-  the list of the rows where the switch is too wide for the screen.
+  the page of the track list, and `rows`, which opens and closes the list of the rows where the
+  switch is too wide for the screen.
