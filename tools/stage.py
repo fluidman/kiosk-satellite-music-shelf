@@ -50,7 +50,7 @@ TARGETS = (ROOT / 'assets' / 'views' / 'music-shelf.json', ROOT / 'assets' / 'ca
 LINK = 'ks://plugin/music-shelf/'
 # The shelf's own buttons. Each runs as press/<button>, so that they are one declared command.
 BUTTONS = {'refresh', 'play', 'track', 'hold', 'cancel', 'playnext', 'append',
-           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows', 'pick'}
+           'previous', 'next', 'mute', 'volume', 'seek', 'shuffle', 'rows'}
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 # The font of the name on a cassette's label: a handwriting for a playlist of a person's own, print
 # for one of a service. The handwriting comes from Android, so it is not the same on every device.
@@ -62,6 +62,9 @@ ACCENT = '#F2603A'   # play, progress and the letter that is on, in both looks
 CLEAR = 'rgba(0, 0, 0, 0)'
 OTHER = '#A89888'    # a service without a color of its own
 EVERYWHERE = {'left': 0, 'top': 0, 'right': 0, 'bottom': 0}
+# How far, in the view's pixels, every cover of a podcast reaches over the one before it, as
+# magazines in a rack do. A position takes no expression, so this is a number.
+OVERLAP = 24
 # What is not an item's own color: the stage and what is written on it. The spines and the item
 # that is out keep their colors in both looks. DARK is a shelf in a dark room, LIGHT one in daylight.
 # stage is the background, board and edge the shelf under the spines, panel the item that is out,
@@ -257,70 +260,81 @@ def shelf():
                          whereAgain='(tail + spineW * 0.1 + item.at * spineW)'),
                  visible=e('!show')),
             {'type': 'stack', 'visible': e('show'), 'children': [
-                {'type': 'repeat', 'items': e('list'), 'direction': 'row', 'template': coverTile()},
+                # Room after the last cover for what it reaches over the end, see coverTile.
+                {'type': 'row', 'children': [
+                    {'type': 'repeat', 'items': e('list'), 'direction': 'row', 'template': coverTile()},
+                    {'type': 'box', 'width': OVERLAP}]},
                 ruler()]},
         ],
     }
 
 
-def coverTile():
-    """One podcast on the shelf, as a magazine in a rack: its artwork, a band over its lower edge
-    that names it, and a round badge at its top right that says how many episodes it has. The tile
-    is as tall as the shelf, and the cover four fifths of that, with the rest as air over it and
-    under it; that is the layout's, for the template does not know how tall the screen is. How
+def coverTile(where='shelf'):
+    """One podcast as a magazine in a rack: its artwork, a band over its lower edge that names it,
+    and a round badge at its top right that says how many episodes it has. On the shelf the tile is
+    as tall as the shelf, and the cover four fifths of that, with the rest as air over it and under
+    it; that is the layout's, for the template does not know how tall the screen is. Beside the
+    episodes of a podcast that is out the cover stands on the line the episodes end at, as tall as
+    it is on the shelf, which is known there, and a tap on the tile pulls the podcast out. How
     wide the cover is says the plugin by how tall the shelf is, which a tap on the shelf told it:
-    three quarters of its height, as a magazine's. The one that is picked stands a little larger,
-    with less air over it and under it, which moves the ones after it a little along, see ruler.
-    A tap goes through that drawing."""
-    return {'type': 'box', 'padding': [0, 4], 'let': {'picked': e('data.library.picked == item.uri')},
-            'child': {'type': 'column', 'gap': 0, 'children': [
-                {'type': 'spacer', 'flex': 9, 'visible': e('!picked')},
-                {'type': 'spacer', 'flex': 7, 'visible': e('picked')},
-                {'type': 'box', 'flex': 72, 'width': e('picked ? tileWide : tileW'), 'radius': 10, 'clip': True,
-                 'fill': e('item.bg'),
-                 'child': {'type': 'stack', 'children': [
-                     # The artwork fills the card, cut in the middle where it is square: an image
-                     # placed on all four sides is drawn as large as its place, one that is not keeps
-                     # the shape of its picture.
-                     {'type': 'image', 'src': e('item.img'), 'fit': 'cover', 'position': EVERYWHERE,
-                      'visible': e('item.img != null')},
-                     # Without artwork: the podcast's ground and its first letter, at a guess at
-                     # the size the others take.
-                     {'type': 'box', 'visible': e('item.img == null'), 'position': EVERYWHERE, 'align': 'center',
-                      'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
-                                'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
-                     {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
-                      'fill': 'rgba(0,0,0,.45)',
-                      'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
-                                'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
-                     {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
-                      'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
-                      'child': {'type': 'text', 'text': e("item.eps + ' EPS'"), 'size': e('compact ? 10 : 14'),
-                                'weight': 'bold', 'color': '#1D1B18'}},
-                 ]}},
-                {'type': 'spacer', 'flex': 9, 'visible': e('!picked')},
-                {'type': 'spacer', 'flex': 7, 'visible': e('picked')},
+    three quarters of its height, as a magazine's. Each cover reaches OVERLAP over the one before
+    it, with a hair's edge above it, so the tile is narrower than its cover by that much: the cover
+    stands in a row as wide as the tile, and what goes over is drawn beyond it, for a row does not
+    cut, while the tile after it covers it. A stack would cut it off, which is why the cover is not
+    placed in one. So the left of every cover stays to be seen and its right goes under the next,
+    and the band keeps its name and the badge keeps clear of that strip. The artwork fills the
+    cover, cut in the middle where it is square: an image placed on all four sides is drawn as
+    large as its place, one that is not keeps the shape of its picture. On the shelf a tap goes
+    through the drawing over the row, see ruler."""
+    shelf = where == 'shelf'
+    return {'type': 'box', 'width': e(f'tileW - {OVERLAP}'),
+            **({} if shelf else {'height': e('tileH'),
+                                 'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)"))}),
+            'child': {'type': 'column', 'align': 'stretch', 'children': [
+                *([{'type': 'spacer', 'flex': 9}] if shelf else []),
+                {'type': 'row', 'flex': 72 if shelf else 1, 'align': 'stretch', 'children': [
+                    {'type': 'box', 'width': e('tileW'),
+                     'radius': 10, 'clip': True, 'border': 'rgba(0,0,0,.35)', 'border_width': 1,
+                     'fill': e('item.bg'),
+                     'child': {'type': 'stack', 'children': [
+                         {'type': 'image', 'src': e('item.img'), 'fit': 'cover', 'position': EVERYWHERE,
+                          'visible': e('item.img != null')},
+                         # Without artwork: the podcast's ground and its first letter, at a guess at
+                         # the size the others take.
+                         {'type': 'box', 'visible': e('item.img == null'), 'position': EVERYWHERE, 'align': 'center',
+                          'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
+                                    'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
+                         {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0},
+                          'padding': [5, 10 + OVERLAP, 5, 10],
+                          'fill': 'rgba(0,0,0,.45)',
+                          'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
+                                    'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
+                         {'type': 'box', 'visible': e('item.eps != null'),
+                          'position': {'right': OVERLAP + 8, 'top': 8},
+                          'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
+                          'child': {'type': 'text', 'text': e("item.eps + ' EPS'"), 'size': e('compact ? 10 : 14'),
+                                    'weight': 'bold', 'color': '#1D1B18'}},
+                     ]}}]},
+                *([{'type': 'spacer', 'flex': 9}] if shelf else []),
             ]}}
 
 
 def ruler():
     """The taps on the covers of the shelf: a drawing over them, as wide as their row and as tall as
     the shelf, which takes a tap on each and says how tall the shelf is, as the drawing of the
-    spines does. A cover that turns the page does that. A first tap on a cover picks it, so that it
-    stands out; a tap on the cover that is picked opens it. The places of the covers are by how tall
-    the plugin says the shelf is, as the covers are drawn, so that they match before any tap said it."""
-    pitch = '(shelfH * 0.6 + 8)'
-    late = ('(count(slice(list, 0, index), x => x.uri == data.library.picked) > 0 ? shelfH * 0.0333 : 0)')
-    mine = 'data.library.picked == item.uri'
+    spines does. A cover that turns the page does that too. The places of the covers are by how
+    tall the plugin says the shelf is, as the covers are drawn, so that they match before any tap
+    said it. A tap goes to the cover that is on top where it landed: each takes as wide as stands
+    of it, up to the one that follows."""
+    pitch = f'(tileW - {OVERLAP})'
     return {'type': 'vector', 'position': EVERYWHERE, 'ops': [
         {'type': 'repeat', 'items': e('list'), 'ops': [
-            {'type': 'hit', 'x': e(f'index * {pitch} + {late}'), 'y': 0, 'h': e('box.h'),
-             'w': e(f'shelfH * ({mine} ? 0.6333 : 0.6) + 8'),
+            {'type': 'hit', 'x': e(f'index * {pitch}'), 'y': 0, 'h': e('box.h'),
+             'w': e(f'index == len(list) - 1 ? tileW : {pitch}'),
              'tap': {'action': 'navigate', 'navigation_path': e(
                  "(item.more == true || item.back == true ? '" + LINK + "open/' + tab"
                  " + (item.more == true ? '/more' : '/back')"
-                 " : " + mine + " ? '" + LINK + "open/' + tab + '/' + (start + index) + '/' + floor(box.h)"
-                 " : '" + LINK + "press/pick/' + (start + index) + '/' + floor(box.h))")}}]},
+                 " : '" + LINK + "open/' + tab + '/' + (start + index) + '/' + floor(box.h))")}}]},
     ]}
 
 
@@ -360,26 +374,14 @@ def opened():
 
 
 def showsAfter():
-    """The podcasts after the one that is out, as covers in a row that scrolls: as tall as the cover
-    of the one that is out, and higher than wide, as on the shelf. A tap pulls one of them out
-    instead."""
+    """The podcasts after the one that is out, as the covers stand on the shelf, see coverTile: as
+    wide, as tall and overlapping the same way, in a row that scrolls and stands on the line the
+    episodes end at. A tap pulls one of them out instead."""
     return {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'visible': e('show'),
-            'align': 'start',
-            'children': [{'type': 'repeat', 'items': e('after'), 'direction': 'row', 'template': {
-                'type': 'box', 'width': e('sideW'), 'height': e('coverSide'), 'radius': 10, 'clip': True,
-                'margin': [0, 4], 'fill': e('item.bg'),
-                'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)")),
-                'child': {'type': 'stack', 'children': [
-                    {'type': 'image', 'position': EVERYWHERE, 'src': e('item.img'), 'fit': 'cover'},
-                    {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0}, 'padding': [5, 10],
-                     'fill': 'rgba(0,0,0,.45)',
-                     'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
-                               'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
-                    {'type': 'box', 'visible': e('item.eps != null'), 'position': {'right': 8, 'top': 8},
-                     'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
-                     'child': {'type': 'text', 'text': e("item.eps + ' EPS'"),
-                               'size': e('compact ? 10 : 14'), 'weight': 'bold', 'color': '#1D1B18'}},
-                ]}}}]}
+            'align': 'end',
+            'children': [{'type': 'row', 'children': [
+                {'type': 'repeat', 'items': e('after'), 'direction': 'row', 'template': coverTile('open')},
+                {'type': 'box', 'width': OVERLAP}]}]}
 
 
 def switchPill(text, on, tap):
@@ -427,9 +429,9 @@ def rowsList():
     return {'type': 'stack', 'visible': e('menu && drop'), 'children': [
         {'type': 'box', 'position': EVERYWHERE, 'fill': e("alpha(dark ? '#000000' : '#FFFFFF', .45)"),
          'tap': shut},
-        {'type': 'column', 'position': EVERYWHERE, 'gap': 0, 'align': 'stretch', 'children': [
+        {'type': 'column', 'position': EVERYWHERE, 'align': 'stretch', 'children': [
             {'type': 'box', 'height': e('strip'), 'tap': shut},
-            {'type': 'row', 'gap': 0, 'children': [
+            {'type': 'row', 'children': [
                 {'type': 'spacer', 'visible': e('chrome')},
                 {'type': 'box', 'padding': e('chrome ? 0 : (compact ? [0, 0, 0, 14] : [0, 0, 0, 16])'),
                  'child': sheet},
@@ -624,10 +626,10 @@ def transport():
     inset = e('roomy ? [6, 4] : [2, 3]')
     return {'type': 'stack', 'visible': e('hasPlayer'), 'height': e('roomy ? 68 : 32'), 'children': [
         dict(transportRow(), position=EVERYWHERE),
-        {'type': 'row', 'align': 'left', 'gap': 0, 'children': [mute(pad=2, padding=inset)]},
+        {'type': 'row', 'align': 'left', 'children': [mute(pad=2, padding=inset)]},
         # Shuffle. With it on, the list shows the order the queue plays. A book has none: its
         # chapters have an order of their own.
-        {'type': 'row', 'align': 'right', 'visible': e('!book'), 'gap': 0, 'children': [
+        {'type': 'row', 'align': 'right', 'visible': e('!book'), 'children': [
             button(e("shuffled ? 'mdi:shuffle' : 'mdi:shuffle-disabled'"), e('roomy ? 24 : 16'),
                    e("shuffled ? (data.album.ac ?? '#F2603A') : (data.album.fg ?? '#D8CCC0')"),
                    link('shuffle'), pad=2, padding=inset)]},
@@ -898,18 +900,17 @@ def details():
 
 def readings():
     """What the view works out, for bug reports. Shown with the "Show readings" setting."""
-    return {'type': 'column', 'visible': e('debug'), 'position': EVERYWHERE, 'gap': 0,
+    return {'type': 'column', 'visible': e('debug'), 'position': EVERYWHERE,
             'children': [
                 {'type': 'box', 'height': e('inset + 6')},
                 {'type': 'box', 'padding': [2, 6, 2, 14], 'fill': c('reading'),
                  'child': {'type': 'text', 'size': 10, 'color': c('live'), 'max_lines': 2,
                            'text': e("'layout ' + str(view.layout) + '  inset ' + str(view.headerInset)"
                                      " + '  start ' + str(start) + '  list ' + str(len(list))"
-                                     " + '  i ' + str(ai) + '  cover ' + str(coverW) + '  band ' + str(bandH)"
+                                     " + '  i ' + str(ai) + '  band ' + str(bandH)"
                                      " + '  shelf ' + str(shelfH)"
                                      " + '  here ' + str(here) + '  last ' + (data.library.last ?? '')"
                                      " + '  at ' + (data.library.at ?? '')"
-                                     " + '  side ' + str(round(side * 100))"
                                      " + '  rows ' + str(len(rows)) + ' ' + str(round(rowsWide)) + '/' + str(rowRoom)")}},
             ]}
 
@@ -1048,17 +1049,13 @@ def build():
                        ' : min(roomy ? 146 : 72, round(tall * 0.5))'),
             # The cover of a podcast is square, as its artwork is, and takes the height over the band.
             'coverW': e('round((tall - bandH) * (show ? 1 : book ? 0.68 : 1.04))'),
-            # The covers of the other podcasts that stand beside the episodes: as tall as the cover
-            # of the one that is out, and three quarters as wide.
-            'coverSide': e('tall - bandH'),
-            'sideW': e('round(coverSide * 0.75)'),
             # The covers on the shelf stand as magazines, three quarters as wide as tall. How tall the
             # shelf is, in the view's pixels, says the plugin, as a tap on the shelf told it; before
             # that, the same guess as for an item that is out. A cover is four fifths of the shelf,
-            # the one that is picked 76 ninetieths.
+            # as tall beside the episodes of a podcast that is out as it is there.
             'shelfH': e('data.library != null && data.library.h > 0 ? data.library.h : (compact ? 280 : 520)'),
-            'tileW': e('round(shelfH * 0.6)'),
-            'tileWide': e('round(shelfH * 76 / 90 * 0.75)'),
+            'tileH': e('round(shelfH * 0.8)'),
+            'tileW': e('round(tileH * 0.75)'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),
@@ -1126,7 +1123,7 @@ def build():
         },
         'children': [
             {'type': 'box', 'position': EVERYWHERE, 'fill': c('stage')},
-            {'type': 'column', 'position': EVERYWHERE, 'gap': 0, 'children': [
+            {'type': 'column', 'position': EVERYWHERE, 'children': [
                 top(),
                 {'type': 'stack', 'flex': 1, 'visible': e('ready'), 'children': [shelf(), opened()]},
                 {'type': 'box', 'flex': 1, 'visible': e('!ready'), 'align': 'center',

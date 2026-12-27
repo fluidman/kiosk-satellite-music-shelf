@@ -4,14 +4,13 @@
     <img src="../logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="podcasts.gif" alt="The podcasts shelf on a Lenovo Smart Display 10: a cover stands out when it is tapped, the podcast opens where it stood with its episodes and plays the next episode to hear, the other podcasts stand to the right as covers, and SHELF puts it back" width="788">
+  <img src="podcasts.gif" alt="The podcasts shelf on a Lenovo Smart Display 10: the covers overlap like magazines in a rack, a tap opens one where it stood with its episodes and plays the next episode to hear, the other podcasts stand to the right as covers, and SHELF puts it back" width="788">
 </div>
 
 # Podcasts
 
 The podcasts of your Music Assistant library stand on the shelf as magazines in a rack, by name. Tap
-a cover and it stands out a little. Tap it again and the podcast opens where it stood, and the next
-episode to hear plays.
+a cover and the podcast opens where it stood, and the next episode to hear plays.
 
 ## The shelf
 
@@ -21,9 +20,8 @@ square. A band over its lower edge names it, and a round badge at its top right 
 how many episodes it has, for example **451 EPS**. A podcast without artwork shows its first letter
 on its own colour.
 
-A first tap on a cover makes it stand out: it stands a little larger than the others. A tap on
-another cover makes that one stand out instead. A tap on the cover that stands out opens it. A cover
-that is not tapped again stands back after six seconds.
+The cards overlap a little, each under the one to its right, as magazines stand in a rack. A tap
+opens the cover it landed on.
 
 A page holds up to 50 covers. Its last one says **More podcasts** and turns to the next page, and
 **Previous podcasts** at the start of every page but the first turns back.
@@ -34,8 +32,9 @@ The podcast opens where its cover stood. There is no spine beside it: **SHELF** 
 cover stands at the left, square, as the artwork of a podcast is, with a band under it in a shade
 of the podcast's colour, a step darker or lighter than the cover. To the right of it stand the title and the publisher, how many episodes the
 podcast has, the **SHELF** pill, the progress bar and the episodes. To the right of them stand the
-other podcasts of the shelf in their portrait cards, as on the shelf and as tall as the cover of the
-one that is out, in a row that scrolls. Swipe it to see more, and tap
+other podcasts of the shelf as the same covers, as wide and as tall and overlapping the same way,
+standing on the line the episodes end at, in a row that scrolls. Swipe it to see
+more, and tap
 one and that podcast opens instead. After the last of the row, the first ones follow, up to the
 podcast that is open. The row goes round once.
 
