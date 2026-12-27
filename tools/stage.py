@@ -275,47 +275,58 @@ def coverTile(where='shelf'):
     as tall as the shelf, and the cover four fifths of that, with the rest as air over it and under
     it; that is the layout's, for the template does not know how tall the screen is. Beside the
     episodes of a podcast that is out the cover stands on the line the episodes end at, as tall as
-    it is on the shelf, which is known there, and a tap on the tile pulls the podcast out. How
-    wide the cover is says the plugin by how tall the shelf is, which a tap on the shelf told it:
-    three quarters of its height, as a magazine's. Each cover reaches OVERLAP over the one before
-    it, with a hair's edge above it, so the tile is narrower than its cover by that much: the cover
-    stands in a row as wide as the tile, and what goes over is drawn beyond it, for a row does not
-    cut, while the tile after it covers it. A stack would cut it off, which is why the cover is not
-    placed in one. So the left of every cover stays to be seen and its right goes under the next,
-    and the band keeps its name and the badge keeps clear of that strip. The artwork fills the
-    cover, cut in the middle where it is square: an image placed on all four sides is drawn as
-    large as its place, one that is not keeps the shape of its picture. On the shelf a tap goes
-    through the drawing over the row, see ruler."""
+    it is on the shelf, which is known there, and a tap on the tile pulls the podcast out: there the
+    tile is a column that takes the whole height and sets its cover at the end, for where a scroll
+    sets what it shows cannot be told to it. How wide the cover is says the plugin by how tall the
+    shelf is, which a tap on the shelf told it: three quarters of its height, as a magazine's. Each
+    cover reaches over the one before it, OVERLAP on the shelf and two fifths of its width beside
+    the episodes, where there is less room, with a hair's edge above it, so the tile is narrower
+    than its cover by that much: the cover stands in a row as wide as the tile, and what goes over
+    is drawn beyond it, for a row does not cut, while the tile after it covers it. A stack would cut
+    it off, which is why the cover is not placed in one. So the left of every cover stays to be seen
+    and its right goes under the next, and the band keeps its name and the badge keeps clear of that
+    strip. The artwork fills the cover, cut in the middle where it is square: an image placed on all
+    four sides is drawn as large as its place, one that is not keeps the shape of its picture. On
+    the shelf a tap goes through the drawing over the row, see ruler."""
     shelf = where == 'shelf'
-    return {'type': 'box', 'width': e(f'tileW - {OVERLAP}'),
-            **({} if shelf else {'height': e('tileH'),
-                                 'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)"))}),
-            'child': {'type': 'column', 'align': 'stretch', 'children': [
-                *([{'type': 'spacer', 'flex': 9}] if shelf else []),
-                {'type': 'row', 'flex': 72 if shelf else 1, 'align': 'stretch', 'children': [
-                    {'type': 'box', 'width': e('tileW'),
-                     'radius': 10, 'clip': True, 'border': 'rgba(0,0,0,.35)', 'border_width': 1,
-                     'fill': e('item.bg'),
-                     'child': {'type': 'stack', 'children': [
-                         {'type': 'image', 'src': e('item.img'), 'fit': 'cover', 'position': EVERYWHERE,
-                          'visible': e('item.img != null')},
-                         # Without artwork: the podcast's ground and its first letter, at a guess at
-                         # the size the others take.
-                         {'type': 'box', 'visible': e('item.img == null'), 'position': EVERYWHERE, 'align': 'center',
-                          'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
-                                    'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}},
-                         {'type': 'box', 'position': {'left': 0, 'right': 0, 'bottom': 0},
-                          'padding': [5, 10 + OVERLAP, 5, 10],
-                          'fill': 'rgba(0,0,0,.45)',
-                          'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
-                                    'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
-                         {'type': 'box', 'visible': e('item.eps != null'),
-                          'position': {'right': OVERLAP + 8, 'top': 8},
-                          'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
-                          'child': {'type': 'text', 'text': e("item.eps + ' EPS'"), 'size': e('compact ? 10 : 14'),
-                                    'weight': 'bold', 'color': '#1D1B18'}},
-                     ]}}]},
-                *([{'type': 'spacer', 'flex': 9}] if shelf else []),
+    over = str(OVERLAP) if shelf else 'sideOver'
+    cover = {'type': 'box', 'width': e('tileW'),
+             **({} if shelf else {'height': e('tileH')}),
+             'radius': 10, 'clip': True, 'border': 'rgba(0,0,0,.35)', 'border_width': 1,
+             'fill': e('item.bg'),
+             'child': {'type': 'stack', 'children': [
+                 {'type': 'image', 'src': e('item.img'), 'fit': 'cover', 'position': EVERYWHERE,
+                  'visible': e('item.img != null')},
+                 # Without artwork: the podcast's ground and its first letter, at a guess at the
+                 # size the others take. Beside the episodes only the ground.
+                 *([{'type': 'box', 'visible': e('item.img == null'), 'position': EVERYWHERE, 'align': 'center',
+                     'child': {'type': 'text', 'text': e("slice(upper(item.name ?? ''), 0, 1)"),
+                               'size': e('compact ? 60 : 200'), 'weight': 'bold', 'color': e('item.fg')}}]
+                   if shelf else []),
+                 # The band ends where the cover that follows begins.
+                 {'type': 'box', 'position': ({'left': 0, 'right': 0, 'bottom': 0} if shelf
+                                              else {'left': 0, 'right': e('sideOver'), 'bottom': 0}),
+                  'padding': [5, 10 + OVERLAP, 5, 10] if shelf else [5, 10],
+                  'fill': 'rgba(0,0,0,.45)',
+                  'child': {'type': 'text', 'text': e('item.name'), 'size': e('compact ? 11 : 16'),
+                            'weight': 'semibold', 'color': '#FFFFFF', 'max_lines': 1}},
+                 {'type': 'box', 'visible': e('item.eps != null'),
+                  'position': {'right': OVERLAP + 8 if shelf else e('sideOver + 8'), 'top': 8},
+                  'radius': 999, 'padding': [4, 10], 'fill': '#F2C14E',
+                  'child': {'type': 'text', 'text': e("item.eps + ' EPS'"), 'size': e('compact ? 10 : 14'),
+                            'weight': 'bold', 'color': '#1D1B18'}},
+             ]}}
+    if shelf:
+        return {'type': 'box', 'width': e(f'tileW - {over}'),
+                'child': {'type': 'column', 'align': 'stretch', 'children': [
+                    {'type': 'spacer', 'flex': 9},
+                    {'type': 'row', 'flex': 72, 'align': 'stretch', 'children': [cover]},
+                    {'type': 'spacer', 'flex': 9},
+                ]}}
+    return {'type': 'box', 'width': e(f'tileW - {over}'),
+            'tap': link('open', e("tab + '/' + (ai + 1 + index) + '/' + (data.album.h ?? 0)")),
+            'child': {'type': 'column', 'fill': True, 'justify': 'end', 'align': 'start', 'children': [
+                {'type': 'row', 'children': [cover]},
             ]}}
 
 
@@ -375,13 +386,12 @@ def opened():
 
 def showsAfter():
     """The podcasts after the one that is out, as the covers stand on the shelf, see coverTile: as
-    wide, as tall and overlapping the same way, in a row that scrolls and stands on the line the
-    episodes end at. A tap pulls one of them out instead."""
+    wide and as tall, overlapping more where there is less room, in a row that scrolls and stands
+    on the line the episodes end at. A tap pulls one of them out instead."""
     return {'type': 'scroll', 'direction': 'horizontal', 'position': EVERYWHERE, 'visible': e('show'),
-            'align': 'end',
             'children': [{'type': 'row', 'children': [
                 {'type': 'repeat', 'items': e('after'), 'direction': 'row', 'template': coverTile('open')},
-                {'type': 'box', 'width': OVERLAP}]}]}
+                {'type': 'box', 'width': e('sideOver')}]}]}
 
 
 def switchPill(text, on, tap):
@@ -1056,6 +1066,9 @@ def build():
             'shelfH': e('data.library != null && data.library.h > 0 ? data.library.h : (compact ? 280 : 520)'),
             'tileH': e('round(shelfH * 0.8)'),
             'tileW': e('round(tileH * 0.75)'),
+            # How far each cover goes over the one before it beside the episodes, where the row is
+            # narrower than the shelf.
+            'sideOver': e('round(tileW * 0.4)'),
             # What the player does.
             'playing': e("state(who) == 'playing'"),
             'silenced': e(who + "is_volume_muted') == true"),

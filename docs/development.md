@@ -34,7 +34,9 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   how tall the shelf is, which the plugin keeps in its data directory, for the covers are as wide as
   the shelf is tall. Each cover reaches a little over the one before it: the tile is narrower than
   its cover, which stands in a row and is drawn beyond it, for a row does not cut, while a stack
-  does. The same tiles stand beside the episodes. The episodes come with
+  does. The same tiles stand beside the episodes, overlapping more, each a column as tall as the
+  row that sets its cover at the end, for a scroll sets what it shows at its top; such a column must
+  not stretch, for the width of a scroll's row is not bounded. The episodes come with
   `music/podcasts/podcast_episodes`, forty at a time, for an episode carries its show notes, which
   makes an answer heavy. A server that names the command `music/podcasts/episodes` is asked that way
   after one refusal. The next episode to hear is asked for on its own, the oldest that was not

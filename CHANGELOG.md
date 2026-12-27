@@ -15,7 +15,7 @@ All notable changes to Music Shelf are documented here. The format follows
 - Podcasts stand on the shelf as their covers, higher than wide, as magazines in a rack that
   overlap a little, with a badge that says how many episodes they have. A tap opens the podcast
   with a square cover, its episodes and the next one to hear, which plays at once. The other
-  podcasts stand to the right of the episodes as the same covers, overlapping the same way. This
+  podcasts stand to the right of the episodes as the same covers, overlapping a little more. This
   needs podcasts in Music Assistant.
 
 ### Changed

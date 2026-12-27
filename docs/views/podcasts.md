@@ -32,8 +32,8 @@ The podcast opens where its cover stood. There is no spine beside it: **SHELF** 
 cover stands at the left, square, as the artwork of a podcast is, with a band under it in a shade
 of the podcast's colour, a step darker or lighter than the cover. To the right of it stand the title and the publisher, how many episodes the
 podcast has, the **SHELF** pill, the progress bar and the episodes. To the right of them stand the
-other podcasts of the shelf as the same covers, as wide and as tall and overlapping the same way,
-standing on the line the episodes end at, in a row that scrolls. Swipe it to see
+other podcasts of the shelf as the same covers, as wide and as tall, overlapping more there for the
+row is narrower, standing on the line the episodes end at, in a row that scrolls. Swipe it to see
 more, and tap
 one and that podcast opens instead. After the last of the row, the first ones follow, up to the
 podcast that is open. The row goes round once.
