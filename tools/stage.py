@@ -168,7 +168,8 @@ def spine(origin, back=False, shift=None, where=None):
     is (place - y, x)."""
     place = f'(index + {origin})'
     seat = f'(index + {shift})' if shift else 'index'
-    left = f"varied ? {where} : {seat} * step" if where else f'{seat} * step'
+    # In brackets: the expression is added to at times, and + binds before the second branch of ? :.
+    left = f"(varied ? {where} : {seat} * step)" if where else f'{seat} * step'
     # A spine that is no item turns to the next page of the row, or to the one before.
     turning = '(item.more == true || item.back == true)'
     lit = (f"(!{turning} && ((out && data.album.tab == tab && data.album.i == {place})"
@@ -428,9 +429,12 @@ def track():
     size = e('compact ? 13.5 : 17')
     press = "'" + LINK + "press/' + "
     return {'type': 'column', 'align': 'stretch',
+            # The track that plays: the one the player's entity names, or, in an audiobook, the chapter
+            # whose place in the book holds where the player is.
             'let': {'turning': e('item.more == true || item.back == true'),
                     'current': e('here && !(item.more == true || item.back == true)'
-                                 ' && (item.uri == nowContent || item.title == nowTitle)')},
+                                 ' && (item.uri == nowContent || item.title == nowTitle'
+                                 ' || (item.at != null && item.at <= secs && secs < item.end))')},
             'tap': {'action': 'navigate',
                     'navigation_path': e(press + "(item.more == true ? 'more' : item.back == true ? 'back'"
                                                " : 'track/' + item.n)")},

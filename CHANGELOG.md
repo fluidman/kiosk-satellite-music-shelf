@@ -10,8 +10,8 @@ All notable changes to Music Shelf are documented here. The format follows
 
 - Audiobooks stand on the shelf as books, in a row of their own, by author. Every book is as tall
   and as wide as its own. Pulled out, a book opens with its cover, its chapters and the playback
-  controls, and it goes on where it was left. A tap on the cover starts it over. This needs a
-  provider for audiobooks in Music Assistant.
+  controls, and it goes on where it was left. A tap on a chapter plays from there, and a tap on the
+  cover starts it over. This needs a provider for audiobooks in Music Assistant.
 
 ### Changed
 

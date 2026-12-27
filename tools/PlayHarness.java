@@ -345,32 +345,38 @@ public final class PlayHarness {
                 }
                 return out;
             }
-            if (command.equals("music/audiobooks/audiobook_versions")) {
-                // A book has one version, on the local files, and that version has the chapters as its tracks.
+            if (command.equals("music/audiobooks/get_audiobook")) {
+                // A book as Music Assistant tells it: one item, and its chapters are places in it, in
+                // seconds. The book the library keeps names chapters every other one; the others have
+                // them only on the copy its provider keeps. Book 2 names none anywhere, and book 9
+                // does not come.
                 String id = String.valueOf(args.get("item_id"));
-                return Arrays.asList(map("uri", "filesystem_local://audiobook/v" + id, "item_id", "v" + id,
-                                         "provider", "filesystem_local", "name", "Book " + id.substring(1)));
+                if (id.endsWith("9")) throw new IllegalArgumentException("InvalidDataError: unknown item " + id);
+                boolean copy = id.startsWith("v");
+                int book = Integer.parseInt(id.substring(1));
+                Map<String, Object> metadata = new LinkedHashMap<>();
+                if (book != 2 && (copy || book % 2 == 0)) {
+                    List<Object> chapters = new ArrayList<>();
+                    double start = 0;
+                    for (int k = 0; k < CHAPTERS; k++) {
+                        double length = 300 + 37 * k;
+                        chapters.add(map("position", k + 1, "name", "Chapter " + (k + 1), "start", start, "end", start + length));
+                        start += length;
+                    }
+                    metadata.put("chapters", chapters);
+                }
+                return map("uri", "library://audiobook/b" + book, "name", "Book " + book, "item_id", id,
+                        "provider", copy ? "filesystem_local" : "library", "duration", 2877, "metadata", metadata,
+                        "provider_mappings", Arrays.asList(map("provider_domain", "filesystem_local",
+                                "provider_instance", "filesystem_local", "item_id", "v" + book, "audio_format",
+                                map("content_type", "audio/mpeg", "bit_rate", 48000))));
             }
             if (command.equals("music/albums/album_tracks") && String.valueOf(args.get("item_id")).startsWith("b")) {
-                // Asked for tracks as it is, a book is not an album: that is refused.
+                // Asked for tracks as it is, a book is not an album: that is refused. A book's id can be
+                // an album's, which is why its chapters are never looked for there.
                 throw new IllegalArgumentException("InvalidDataError: " + args.get("item_id") + " is not an album");
             }
             if (command.endsWith("_tracks")) {
-                if (String.valueOf(args.get("item_id")).startsWith("vb")) {
-                    // The chapters of a version of a book, a page by limit and offset.
-                    int book = Integer.parseInt(String.valueOf(args.get("item_id")).substring(2));
-                    int limit = args.get("limit") instanceof Number ? ((Number) args.get("limit")).intValue() : CHAPTERS;
-                    int offset = args.get("offset") instanceof Number ? ((Number) args.get("offset")).intValue() : 0;
-                    List<Object> out = new ArrayList<>();
-                    for (int k = offset; k < Math.min(offset + limit, CHAPTERS); k++) {
-                        out.add(map("name", "Chapter " + (k + 1), "duration", 300 + 37 * k,
-                                    "uri", "library://track/" + (90000 + book * 10 + k),
-                                    "provider_mappings", Arrays.asList(
-                                        map("provider_domain", "filesystem_local", "item_id", "ch" + book + "_" + k, "audio_format",
-                                            map("content_type", "audio/mpeg", "bit_rate", 48000)))));
-                    }
-                    return out;
-                }
                 // An album has 600 tracks, a playlist 520 and a radio station 5. Albums and playlists
                 // answer a page by limit and offset, as Music Assistant does; a radio station names its tracks whole.
                 boolean radios = command.contains("radios");
@@ -1058,9 +1064,9 @@ public final class PlayHarness {
               "stop on an item the player no longer plays stops nothing: " + host.services);
         host.entity = map("state", "idle", "attributes", map());
 
-        // Audiobooks are a row of their own. A book names its author and who reads it, and its tracks
-        // are its chapters. Music Assistant has no command for those: the book is asked for its
-        // versions, and the tracks of the first that names any are its chapters.
+        // Audiobooks are a row of their own. A book names its author and who reads it. Its chapters
+        // are places in the book, which the book carries itself: the one the library keeps, or else
+        // the copy its provider keeps.
         ask("open", "audiobooks");
         pause(600);
         check("audiobooks".equals(library().get("tab")) && row("audiobooks").size() == AUDIOBOOKS
@@ -1088,14 +1094,18 @@ public final class PlayHarness {
         ask("open", "audiobooks", String.valueOf(place(row("audiobooks"), "Book 5")));
         pause(1500);
         asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        List<?> chapters = (List<?>) album().get("tracks");
         check("Book 5".equals(album().get("name")) && "7 chapters \u00b7 48 min \u00b7 Reader 2".equals(album().get("meta"))
-                  && ((List<?>) album().get("tracks")).size() == CHAPTERS
-                  && "Chapter 1".equals(item((List<?>) album().get("tracks"), 0).get("title")),
-              "a book that comes out lists its chapters, how long they take and who reads it: " + album().get("meta"));
-        check(asked.contains("music/albums/album_tracks {item_id=b5, provider_instance_id_or_domain=library, limit=500}")
-                  && asked.contains("music/audiobooks/audiobook_versions {item_id=b5, provider_instance_id_or_domain=library}")
-                  && asked.contains("music/albums/album_tracks {item_id=vb5, provider_instance_id_or_domain=filesystem_local, limit=500}"),
-              "the book as it is, then its versions, then the tracks of a version: " + join(asked));
+                  && chapters.size() == CHAPTERS && "Chapter 1".equals(item(chapters, 0).get("title"))
+                  && "5:00".equals(item(chapters, 0).get("dur")) && Double.valueOf(0.0).equals(item(chapters, 0).get("at"))
+                  && Double.valueOf(637.0).equals(item(chapters, 2).get("at")) && Double.valueOf(1011.0).equals(item(chapters, 2).get("end"))
+                  && !item(chapters, 2).containsKey("uri") && album().get("sv") instanceof List,
+              "a book that comes out lists its chapters with where each begins and ends in the book: " + album().get("meta")
+                  + " " + item(chapters, 2));
+        check(asked.contains("music/audiobooks/get_audiobook {item_id=b5, provider_instance_id_or_domain=library}")
+                  && asked.contains("music/audiobooks/get_audiobook {item_id=v5, provider_instance_id_or_domain=filesystem_local}")
+                  && asked.stream().noneMatch(call -> call.contains("_tracks")),
+              "the book as the library keeps it names no chapters, so the copy its provider keeps is asked, and no album: " + join(asked));
         check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace}")
                   && host.services.isEmpty(),
               "a book that comes out plays where it was left, over the queue of the player and without a position to start at: " + join(asked));
@@ -1104,13 +1114,20 @@ public final class PlayHarness {
         ask("press", "play");
         pause(500);
         asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
-        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace, start_position=0}"),
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace, start_position=0.0}"),
               "a tap on the cover starts the book at its first chapter: " + join(asked));
+        // A tap on a chapter starts the book where that chapter begins.
+        calls = host.maCalls.size();
+        ask("press", "track", "3");
+        pause(500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        check(asked.contains("player_queues/play_media {queue_id=RINCON_1, media=library://audiobook/b5, option=replace, start_position=637.0}"),
+              "a tap on a chapter starts the book at that chapter: " + join(asked));
         plugin.execute("close", map());
         pause(300);
-        // A book that plays already is left alone: the entity does not name it, the chapter that plays does.
-        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "Chapter 3",
-                "media_duration", 374, "media_content_id", "library://track/90052"));
+        // A book that plays already is left alone. The player's entity names it as it names an album.
+        host.entity = map("state", "playing", "attributes", map("active_queue", "RINCON_1", "media_title", "Book 5",
+                "media_content_id", "library://audiobook/b5", "media_duration", 2877, "media_position", 700));
         calls = host.maCalls.size();
         host.services.clear();
         ask("open", "audiobooks", "5");
@@ -1119,6 +1136,70 @@ public final class PlayHarness {
         check(Boolean.TRUE.equals(album().get("plays")) && host.services.isEmpty()
                   && asked.stream().noneMatch(call -> call.startsWith("player_queues/play_media")),
               "a book that plays already is left alone: " + asked);
+        // While the book plays, the player only goes to the chapter that was tapped. The third chapter
+        // begins at 637 seconds and the fourth at 1011.
+        ask("press", "track", "3");
+        pause(400);
+        check(host.services.contains("media_seek {seek_position=637.0}"), "a tap on a chapter of the book that plays goes to its place: " + host.services);
+        host.services.clear();
+        ask("press", "next");
+        pause(400);
+        check(host.services.contains("media_seek {seek_position=1011.0}"), "next goes to the start of the chapter after the one that plays: " + host.services);
+        host.services.clear();
+        ask("press", "previous");
+        pause(400);
+        check(host.services.contains("media_seek {seek_position=637.0}"),
+              "previous goes back to the start of the chapter that plays, which began a minute ago: " + host.services);
+        host.services.clear();
+        ask("press", "hold", "3");
+        pause(200);
+        check(!album().containsKey("ask"), "a chapter is not a track to play next or at the end: " + album().get("ask"));
+        plugin.execute("close", map());
+        pause(300);
+        // Paused in the book, a tap on a chapter goes on playing there.
+        host.entity = map("state", "paused", "attributes", map("active_queue", "RINCON_1", "media_title", "Book 5",
+                "media_content_id", "library://audiobook/b5", "media_duration", 2877, "media_position", 640));
+        ask("open", "audiobooks", "5");
+        pause(1500);
+        host.services.clear();
+        ask("press", "track", "2");
+        pause(400);
+        check(host.services.contains("media_play {}") && host.services.contains("media_seek {seek_position=300.0}"),
+              "a chapter tapped while the book is paused goes on at that chapter: " + host.services);
+        host.services.clear();
+        ask("press", "previous");
+        pause(400);
+        check(host.services.contains("media_seek {seek_position=300.0}") && !host.services.contains("media_seek {seek_position=637.0}"),
+              "previous at the start of a chapter goes to the chapter before: " + host.services);
+        plugin.execute("close", map());
+        pause(300);
+        // A book that names no chapters, or that did not come, is one line: itself.
+        host.entity = map("state", "idle", "attributes", map());
+        ask("open", "audiobooks", "2");
+        pause(1500);
+        chapters = (List<?>) album().get("tracks");
+        check(chapters.size() == 1 && "Book 2".equals(item(chapters, 0).get("title"))
+                  && "48 min \u00b7 Reader 2".equals(album().get("meta")),
+              "a book that names no chapters is one line, itself, and no number of chapters is said: " + album().get("meta"));
+        plugin.execute("close", map());
+        pause(300);
+        // A book the library keeps with its chapters is asked once.
+        calls = host.maCalls.size();
+        ask("open", "audiobooks", "4");
+        pause(1500);
+        asked = new ArrayList<>(host.maCalls.subList(calls, host.maCalls.size()));
+        chapters = (List<?>) album().get("tracks");
+        check(chapters.size() == CHAPTERS
+                  && asked.stream().filter(call -> call.startsWith("music/audiobooks/get_audiobook")).count() == 1,
+              "a book that names its chapters as the library keeps it is asked once: " + join(asked));
+        plugin.execute("close", map());
+        pause(300);
+        ask("open", "audiobooks", "9");
+        pause(1500);
+        chapters = (List<?>) album().get("tracks");
+        check(chapters.size() == 1 && "Book 9".equals(item(chapters, 0).get("title")) && !Boolean.TRUE.equals(album().get("loading"))
+                  && album().get("trouble") == null,
+              "a book that did not come is one line too, and no trouble: " + album().get("meta") + " " + album().get("trouble"));
         plugin.execute("close", map());
         pause(300);
         host.entity = map("state", "idle", "attributes", map());

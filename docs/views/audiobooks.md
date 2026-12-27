@@ -54,7 +54,8 @@ chapters.
 | The spine of the book | Puts the book back. The reading goes on. |
 | A book to the right | Puts the open book back, opens itself and plays where it was left. |
 | Cover | Starts the book over at its first chapter. |
-| Previous, Next | Skip to the previous or the next chapter. While the player plays something else, they do nothing. |
+| A chapter | Plays the book from that chapter. |
+| Previous, Next | Next goes to the start of the chapter after the one that plays. Previous goes back to the start of the chapter that plays, or to the chapter before it where that began less than five seconds ago. While the player plays something else, they do nothing. |
 | Play or pause | Pauses while the book plays. Goes on where it was paused. Starts the book where it was left when the player plays something else or nothing. |
 | Mute | Mutes the player, or unmutes it. |
 | Volume | The volume of the player, in steps of two percent. |
@@ -66,15 +67,14 @@ The controls need the **Player** setting. Without a player they are left out.
 
 ### The chapters
 
-Each line shows the chapter's number, its title and its length. Tap a chapter and the book plays
-from there. The chapter that plays is in bold, with three moving bars, or with a pause sign while
-the book is paused.
-
-Hold a chapter and the list asks what to do with it, as it does for a track: **PLAY NEXT** puts it
-behind what plays, **ADD TO THE END** at the end of the queue. Both need a Music Assistant player.
+A chapter is a place in the book. Each line shows the chapter's number, its title and its length.
+Tap a chapter and the book plays from there. While the book plays already, the player only goes
+there. The chapter that plays is in bold, with three moving bars, or with a pause sign while the
+book is paused.
 
 A book with many chapters shows 100 on a page. Its last line, **More tracks**, turns to the next
-page, and **Previous tracks** at the top turns back.
+page, and **Previous tracks** at the top turns back. A book that names no chapters is one line:
+itself.
 
 ## Going back
 

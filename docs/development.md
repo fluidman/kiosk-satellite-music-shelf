@@ -17,15 +17,17 @@ The plugin is small: one Java class, one Python script and the JSON template it 
   a track by the id its provider gives it, with the provider's instance. The plugin therefore tells
   whether the player plays the open playlist by the track that plays, by its id or, where that
   differs, by its title and length, and publishes it as `plays`.
-- Audiobooks are a fourth kind, read with `music/audiobooks/library_items`. Music Assistant has no
-  command for the chapters of a book: they are the tracks of the book itself or of one of its
-  versions, which `music/audiobooks/audiobook_versions` names. So `readChapters` asks the book for
-  its tracks first, then its versions, and takes the first that names any. A book is played on the
-  player's Music Assistant queue with `player_queues/play_media`, which goes on where the book was
-  left, and with `start_position` 0 from the first chapter. Without a queue it goes through Home
-  Assistant. Every book has a size of its own, from its address in the library and from how long it
-  is. The plugin publishes it as `w`, in standard spines, and `hf`, the part of the shelf's height
-  it takes, and where the book starts in the row as `at`.
+- Audiobooks are a fourth kind, read with `music/audiobooks/library_items`. A book is one item to
+  Music Assistant, and its chapters are places in it, in seconds, which the book carries in its
+  metadata: `readChapters` asks for it with `music/audiobooks/get_audiobook`, as the library keeps
+  it first and, where that one names no chapters, as its provider keeps it. A book is never asked
+  for tracks, for its id in the library can be an album's. A chapter is started by seeking there
+  while the book plays, and else by starting the book on the player's Music Assistant queue with
+  `player_queues/play_media` and a `start_position`, which goes on where the book was left without
+  one. Without a queue the book goes through Home Assistant, where it was left too. Every book has
+  a size of its own, from its address in the library and from how long it is. The plugin publishes
+  it as `w`, in standard spines, and `hf`, the part of the shelf's height it takes, and where the
+  book starts in the row as `at`.
 - Every control of the view is a dashboard link to one of the plugin's commands. This is how the
   plugin knows when the item was last touched, and it puts the item back when nobody has touched it
   for a while.
@@ -92,7 +94,8 @@ instead:
   empty. Only the log of the admin pages of Kiosk Satellite names it. So `tools/test.py` fails on an
   expression whose brackets or quotes do not close.
 - `+` binds before `?:`, as in JavaScript: `a + b ? x : y` asks whether `a + b` is true. What is
-  added to a link goes in parentheses.
+  added to a link goes in parentheses, and so does a `?:` that something is added to: in
+  `c ? a : b + d` only `b` gets `d`.
 - A row, a column and a stack have no padding, and a list of values does not hold expressions. What
   needs padding is a box around it, with its padding as one expression.
 - A `repeat` block draws at most 50 items. The repeat of a drawing takes 200, and a drawing has at
