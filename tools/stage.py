@@ -558,13 +558,20 @@ def volume(shuffle=True):
 
 
 def bookVolume():
-    """A book's volume: a flat bar as wide as the band, along its lower edge, with a speaker symbol
-    over its left end. The mute stands in the row of the controls above, see transport."""
+    """A book's volume: a flat bar as wide as the band, along its lower edge, with minus over its left
+    end and plus over its right, as far from the edge as each other. Each takes a step of two
+    percent, as the bar does. The mute stands in the row of the controls above, see transport."""
     bar = volumeBar(16, radius=0)
     del bar['flex']
+
+    def step(symbol, name, where):
+        return {'type': 'box', 'padding': 2, 'position': where,
+                'tap': link('volume', e(f'clamp(round((vol {symbol} 0.02) * 100), 0, 100)')),
+                'child': icon(name, 12, e("data.album.bg ?? '#2A2019'"))}
     return {'type': 'stack', 'visible': e('hasPlayer && book'), 'height': 16, 'children': [
         dict(bar, position=EVERYWHERE),
-        icon('mdi:volume-high', 10, e("data.album.bg ?? '#2A2019'"), position={'left': 4, 'top': 3}),
+        step('-', 'mdi:minus', {'left': 0, 'top': 0}),
+        step('+', 'mdi:plus', {'right': 0, 'top': 0}),
     ]}
 
 
