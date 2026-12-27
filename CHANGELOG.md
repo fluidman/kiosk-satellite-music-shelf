@@ -17,6 +17,11 @@ All notable changes to Music Shelf are documented here. The format follows
 
 - The row of the spines to the right of an item that is out is as wide as the tracks, beside a
   cover and beside a cassette. It was wider beside a cover.
+- Under a cover and under a cassette lies the same band: mute at the left of the playback
+  controls, shuffle at their right where there is one, and the volume as a bar on the lower edge,
+  with **−** and **+** that take a step of two percent. The cassette's keys are gone, its controls
+  stand under it, and its card is a little narrower on a short screen. A book's band names no
+  service and has no shuffle. Every cover is larger, and an album's is nearly square now.
 - Music Shelf has a new plugin icon, with books and a CD on a dark ground. The Plugin Manager and
   Community Plugins show it.
 
