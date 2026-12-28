@@ -20,3 +20,6 @@ jobs:
       # every pull request too: main takes only changes whose build passed.
       - name: Test
         run: python3 tools/test.py
+      # The links and the media of the README and of docs/, with Python alone.
+      - name: Check the documentation
+        run: python3 tools/media.py check

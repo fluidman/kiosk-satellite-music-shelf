@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
-    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/logo-dark.webp">
+    <img src="../branding/logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 </div>
 
@@ -17,9 +17,9 @@ stand on the shelf as a fifth row, with the radio as their symbol. They get thei
 - [Podcasts](podcasts.md): the podcasts as magazines, and the podcast that is out and plays its next
   episode to hear, with its episodes.
 
-Each page opens with a GIF of the view, shows it in the dark look on an Echo Show 5 (1st gen) and in
-the light look on a Lenovo Smart Display 10, and explains every part of it. This page is about what
-they have in common.
+These pages are about how a view works. Each opens with an animation of the view and explains every
+part of it. How a view looks on a device, as real screenshots in the dark look and in the light one,
+is in [Devices](../devices/README.md).
 
 ## The switch at the top
 
@@ -96,7 +96,7 @@ playback controls are left out.
 While the library loads, the shelf says **Loading your music from Music Assistant...**. A row
 without items says so, for example **No playlists in your Music Assistant library yet.** When Music
 Assistant cannot be reached, the shelf says why. What to do then is in the README under
-[Not working?](../README.md#not-working).
+[Not working?](../../README.md#not-working).
 
 ## What goes back by itself
 

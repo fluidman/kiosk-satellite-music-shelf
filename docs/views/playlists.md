@@ -1,10 +1,10 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
-    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/logo-dark.webp">
+    <img src="../branding/logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="playlists.gif" alt="The playlists shelf on a Lenovo Smart Display 10: a cassette is pulled out where it stood and plays, the row beside it scrolls, and SHELF puts it back" width="788">
+  <img src="../media/lenovo-smart-display-10/light/playlists.webp" alt="The playlists shelf on a Lenovo Smart Display 10: a cassette is pulled out where it stood and plays, the row beside it scrolls, and SHELF puts it back" width="788">
 </div>
 
 # Playlists
@@ -110,14 +110,12 @@ player does a cassette go back by itself, after the time of **Back to the shelf 
 | Look | Dark, Light, or whatever the kiosk shows. The cassettes keep their own colours in all of them. |
 | Back to the shelf after | Seconds without a touch before a cassette goes back that does not play. |
 
-## Dark look, Echo Show 5
+## On a device
 
-<img src="playlists-dark-shelf.webp" alt="The playlists shelf in the dark look" width="788">
+The shelf and the cassette that is out, in the light look on a Lenovo Smart Display 10:
 
-<img src="playlists-dark-playing.webp" alt="A playlist pulled out as a cassette and playing, in the dark look" width="788">
+<img src="../media/lenovo-smart-display-10/light/playlists-shelf.webp" alt="The playlists shelf in the light look on a Lenovo Smart Display 10" width="788">
 
-## Light look, Lenovo Smart Display 10
+<img src="../media/lenovo-smart-display-10/light/playlists-playing.webp" alt="A playlist pulled out as a cassette and playing, in the light look on a Lenovo Smart Display 10" width="788">
 
-<img src="playlists-light-shelf.webp" alt="The playlists shelf in the light look" width="788">
-
-<img src="playlists-light-playing.webp" alt="A playlist pulled out as a cassette and playing, in the light look" width="788">
+The other look, the other device and what changes with the size of the screen: [Devices](../devices/README.md).

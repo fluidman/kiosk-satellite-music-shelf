@@ -1,10 +1,10 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
-    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/logo-dark.webp">
+    <img src="../branding/logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="audiobooks.gif" alt="The audiobooks shelf on a Lenovo Smart Display 10: a book is pulled out where it stood and plays from where it was left, its chapters stand beside the cover, the row of books beside it scrolls, and SHELF puts it back" width="788">
+  <img src="../media/lenovo-smart-display-10/light/audiobooks.webp" alt="The audiobooks shelf on a Lenovo Smart Display 10: a book is pulled out where it stood and plays from where it was left, its chapters stand beside the cover, the row of books beside it scrolls, and SHELF puts it back" width="788">
 </div>
 
 # Audiobooks
@@ -101,14 +101,12 @@ says what the book is about.
 | Look | Dark, Light, or whatever the kiosk shows. The books keep their own colours in all of them. |
 | Back to the shelf after | Seconds without a touch before a book goes back that does not play. |
 
-## Dark look, Echo Show 5
+## On a device
 
-<img src="audiobooks-dark-shelf.webp" alt="The audiobooks shelf in the dark look" width="788">
+The shelf and the book that is out, in the light look on a Lenovo Smart Display 10:
 
-<img src="audiobooks-dark-playing.webp" alt="An audiobook pulled out as a book and playing, in the dark look" width="788">
+<img src="../media/lenovo-smart-display-10/light/audiobooks-shelf.webp" alt="The audiobooks shelf in the light look on a Lenovo Smart Display 10" width="788">
 
-## Light look, Lenovo Smart Display 10
+<img src="../media/lenovo-smart-display-10/light/audiobooks-playing.webp" alt="An audiobook pulled out as a book and playing, in the light look on a Lenovo Smart Display 10" width="788">
 
-<img src="audiobooks-light-shelf.webp" alt="The audiobooks shelf in the light look" width="788">
-
-<img src="audiobooks-light-playing.webp" alt="An audiobook pulled out as a book and playing, in the light look" width="788">
+The other look, the other device and what changes with the size of the screen: [Devices](../devices/README.md).
