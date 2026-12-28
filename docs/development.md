@@ -209,12 +209,75 @@ instead:
 
 ## Tested devices
 
-Every release is tested on both devices before it is published.
+Every release is tested on both devices before it is published. Their pages, each with a gallery,
+are under [Devices](devices/README.md), with what a device has to pass to be called tested.
 
 - Echo Show 5 (1st gen): 960 × 480 px, 788 × 394 dp, a short screen.
-- Lenovo Smart Display 10: 1200 × 1920 px, 1024 × 640 dp in landscape.
+- Lenovo Smart Display 10: 1920 × 1200 px in landscape, 1024 × 640 dp.
 
-The screenshots in `docs/` come from these two.
+A Lenovo Smart Clock (1st gen) is not tested yet.
+
+## Documentation and media
+
+- `README.md` is the product page. `docs/views/` says how a view works, `docs/devices/` how it looks
+  on a device, with a gallery for each. `docs/commands.md` lists the links, and this page the rest.
+- Every picture stands once. Under `docs/media/<device>/<look>/` are the eight screenshots of a
+  look, `<view>-shelf.webp` and `<view>-playing.webp`, and `<view>.webp`, the animation of a view.
+  Under `docs/media/previews/` are the two animated previews of the README, and under
+  `docs/branding/` the wordmark for the dark and for the light scheme. The pages link to them;
+  nothing is copied.
+- There is no GIF. An animated WebP of the same take is less than half its size, and GitHub, the
+  Community Plugin Store and the Plugin Manager of the app show it.
+- A screenshot is a real capture of a device, never recoloured and never composed, of the same four
+  items on every device. Those of the Lenovo Smart Display 10 are scaled down to 1280 pixels wide.
+  A device that was not tested has no screenshots and is not called tested.
+- `python tools/media.py check` fails when a link or an image of the README or of `docs/` leads
+  nowhere, when a file under `docs/media` or `docs/branding` is shown nowhere, when the README holds
+  HTML it should not, and when a file is too large: 200 KB for a screenshot, 1.5 MB for an
+  animation.
+
+To make the media:
+
+1. Record a take on the device: `adb shell screenrecord --bit-rate 8000000 --time-limit 60
+   /sdcard/take.mp4`, tap through the view, stop the recording with `adb shell pkill -INT
+   screenrecord` and pull the file. Wait some seconds after the view came up before the first tap,
+   for the library is read again then.
+2. For the screenshots of a look, set the look in the plugin's settings, open the view and run
+   `python tools/media.py shots <device> <look> --serial <serial>`. The places it taps stand in
+   `TAPS` in the script and hold for the library of the screenshots; another library needs other
+   places.
+3. For an animation, `python tools/media.py animate <out.webp> 800 <take.mp4> <from> <to> ...`: the
+   spans in seconds of the take, one after the other with a fade between them. The takes of one
+   animation come from one device and one look.
+4. For a gallery, `python tools/media.py gallery <device> <look>` prints its table for a page in
+   `docs/devices/`.
+5. Run `python tools/media.py check` and `python tools/media.py sizes`.
+
+### The README in three places
+
+GitHub, the Community Plugin Store and the Plugin Manager of the app each render the README in
+their own way.
+
+| | GitHub | Community Plugin Store | Plugin Manager |
+| --- | --- | --- | --- |
+| Reads it from | the branch or the commit | the commit of the latest release | the tag of the installed version, over `raw.githubusercontent.com` |
+| HTML | the common tags | rendered by marked and cleaned by DOMPurify: `details`, `summary`, `picture` and `img` stay, a `style` attribute goes, and the dark `source` of a picture goes, for the page is light | every HTML block is dropped |
+| An image in Markdown | full size | full size, loaded late | 200 pixels high |
+
+So the README keeps to this:
+
+- HTML only wraps: the wordmark in `<picture>`, the badges and the install badge in `<p>`, a fold in
+  `<details>`. The Plugin Manager drops all of them, so its page has no wordmark, no badges and no
+  fold. Text and links stand in Markdown, and show everywhere.
+- A fold has a blank line after `<summary>` and before `</details>`, or GitHub and the store show no
+  Markdown inside it. In the Plugin Manager the content of a fold stands open, for its tags are
+  dropped.
+- No stylesheet, no script, no text inside an HTML block, no `<br>`.
+- Links are relative, to the files beside the README. The Plugin Manager opens a page of the
+  documentation on GitHub.
+
+The store and the app read the README of a release, so a change to the documentation reaches them
+with the next release. GitHub shows it at once.
 
 ## Making a release
 

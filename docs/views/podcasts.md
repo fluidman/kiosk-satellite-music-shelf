@@ -1,10 +1,10 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
-    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/logo-dark.webp">
+    <img src="../branding/logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="podcasts.gif" alt="The podcasts shelf on a Lenovo Smart Display 10: the covers overlap like magazines in a rack, a tap opens one where it stood with its episodes and plays the next episode to hear, the other podcasts stand to the right as covers, and SHELF puts it back" width="788">
+  <img src="../media/lenovo-smart-display-10/light/podcasts.webp" alt="The podcasts shelf on a Lenovo Smart Display 10: the covers overlap like magazines in a rack, a tap opens one where it stood with its episodes and plays the next episode to hear, the other podcasts stand to the right as covers, and SHELF puts it back" width="788">
 </div>
 
 # Podcasts
@@ -94,14 +94,12 @@ its show notes, which makes an answer heavy.
 | Look | Dark, Light, or whatever the kiosk shows. The covers keep their own colours in all of them. |
 | Back to the shelf after | Seconds without a touch before a podcast goes back that does not play. |
 
-## Dark look, Echo Show 5
+## On a device
 
-<img src="podcasts-dark-shelf.webp" alt="The podcasts shelf in the dark look" width="788">
+The shelf and the podcast that is out, in the light look on a Lenovo Smart Display 10:
 
-<img src="podcasts-dark-playing.webp" alt="A podcast pulled out and playing, in the dark look" width="788">
+<img src="../media/lenovo-smart-display-10/light/podcasts-shelf.webp" alt="The podcasts shelf in the light look on a Lenovo Smart Display 10" width="788">
 
-## Light look, Lenovo Smart Display 10
+<img src="../media/lenovo-smart-display-10/light/podcasts-playing.webp" alt="A podcast pulled out and playing, in the light look on a Lenovo Smart Display 10" width="788">
 
-<img src="podcasts-light-shelf.webp" alt="The podcasts shelf in the light look" width="788">
-
-<img src="podcasts-light-playing.webp" alt="A podcast pulled out and playing, in the light look" width="788">
+The other look, the other device and what changes with the size of the screen: [Devices](../devices/README.md).

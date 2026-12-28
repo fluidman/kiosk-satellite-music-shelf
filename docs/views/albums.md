@@ -1,10 +1,10 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../logo-dark.webp">
-    <img src="../logo-light.webp" alt="Music Shelf" width="560">
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/logo-dark.webp">
+    <img src="../branding/logo-light.webp" alt="Music Shelf" width="560">
   </picture>
 
-  <img src="albums.gif" alt="The albums shelf on an Echo Show 5: an album is pulled out where it stood and plays, the row beside it scrolls, and the album goes back" width="788">
+  <img src="../media/echo-show-5/dark/albums.webp" alt="The albums shelf on an Echo Show 5: an album is pulled out where it stood and plays, the row beside it scrolls, and the album goes back" width="788">
 </div>
 
 # Albums
@@ -121,14 +121,12 @@ that was started from the shelf, stays out until it is put back. More on this is
 | Look | Dark, Light, or whatever the kiosk shows. The spines and the open album keep their own colours in all of them. |
 | Back to the shelf after | Seconds without a touch before an album that nobody plays goes back. |
 
-## Dark look, Echo Show 5
+## On a device
 
-<img src="albums-dark-shelf.webp" alt="The albums shelf in the dark look" width="788">
+The shelf and the album that is out, in the dark look on an Echo Show 5 (1st gen):
 
-<img src="albums-dark-playing.webp" alt="An album pulled out, in the dark look" width="788">
+<img src="../media/echo-show-5/dark/albums-shelf.webp" alt="The albums shelf in the dark look on an Echo Show 5" width="788">
 
-## Light look, Lenovo Smart Display 10
+<img src="../media/echo-show-5/dark/albums-playing.webp" alt="An album pulled out, in the dark look on an Echo Show 5" width="788">
 
-<img src="albums-light-shelf.webp" alt="The albums shelf in the light look" width="788">
-
-<img src="albums-light-playing.webp" alt="An album pulled out, in the light look" width="788">
+The other look, the other device and what changes with the size of the screen: [Devices](../devices/README.md).

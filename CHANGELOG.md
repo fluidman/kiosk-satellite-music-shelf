@@ -4,6 +4,29 @@ All notable changes to Music Shelf are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A page for the Lenovo Smart Clock (1st gen), which is not tested yet.
+- `tools/media.py`: the screenshots of a look, an animation out of takes, the table of a gallery, and
+  a check of the links and the media of the documentation.
+
+### Changed
+
+- The README is rebuilt for GitHub, the Community Plugin Store and the Plugin Manager: the wordmark
+  that follows the scheme, badges, an animated preview of the dark look on an Echo Show 5 and one of
+  the light look on a Lenovo Smart Display 10 in a fold, the four views, the features, the devices,
+  the requirements and the setup, the installation, the documentation, the roadmap and the support.
+- The documentation is parted into views, which say how a view works, and devices, which show how it
+  looks on a device, each with a gallery of real screenshots in both looks. Every picture stands once,
+  under `docs/media/`, and the wordmark under `docs/branding/`.
+
+### Removed
+
+- The GIFs. The previews and the animations of the views are animated WebP now, less than half their
+  size.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
