@@ -282,7 +282,7 @@ with the next release. GitHub shows it at once.
 ## Making a release
 
 `main` takes changes only through a pull request whose build passed. The Build workflow runs
-`python tools/test.py` on every push and every pull request.
+`python tools/test.py` and `python tools/media.py check` on every push and every pull request.
 
 1. Bump the version in `kiosk-satellite-plugin.json` and add a section to `CHANGELOG.md`.
 2. Merge, then publish the release from `main`. The Release workflow runs the tests, builds the
