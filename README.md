@@ -7,11 +7,9 @@
   </picture>
 </h1>
 
-</div>
-
 **Your Music Assistant library as a shelf of CDs and cassettes, on the whole screen.**
 
-<p align="center">
+<p>
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/releases/latest"><img src="https://img.shields.io/github/v/release/fluidman/kiosk-satellite-music-shelf?style=for-the-badge&label=RELEASE&color=5da3a6" alt="Release"></a>
   <a href="https://github.com/fluidman/kiosk-satellite-music-shelf/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/fluidman/kiosk-satellite-music-shelf/build.yml?branch=main&style=for-the-badge&label=BUILD" alt="Build"></a>
 </p>
@@ -24,6 +22,8 @@
 ![Music Shelf in the light look on a Lenovo Smart Display 10: the albums shelf with an album pulled out and playing, the playlists shelf with a cassette pulled out and playing, the audiobooks shelf with a book opened and playing, and the podcasts shelf with its covers overlapping like magazines and a podcast opened and playing](docs/media/previews/lenovo-smart-display-10-light.webp)
 
 </details>
+
+</div>
 
 Music Shelf is a plugin for [Kiosk Satellite](https://kiosksatellite.com) that shows your
 [Music Assistant](https://www.music-assistant.io) library the way it would stand on a real shelf:
